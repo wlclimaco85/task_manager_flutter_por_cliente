@@ -555,12 +555,13 @@ class _AutomacaoFiscalScreenState extends State<AutomacaoFiscalScreen> {
   }
 
   Future<void> _enviarArquivosLocais() async {
+    var enviados = 0;
+    var total = 0;
     try {
       final allowedExtensions = ['.pdf', '.xml', '.txt'];
       final targetSubdirs = ['boletos', 'speds', 'sintegra', 'xmls'];
 
       List<dynamic> filesToSend = [];
-      final fileToSubdirMap = <String, ({String pasta, String original})>{};
       String? dirPath;
       io.Directory? rootDir;
 
@@ -615,29 +616,27 @@ class _AutomacaoFiscalScreenState extends State<AutomacaoFiscalScreen> {
       }
 
       // Separa o que não pode ir: grande demais ou com nome que o servidor sobrescreveria.
-      final prontos = <({Object arquivo, String nome, int bytes})>[];
+      final prontos = <({Object arquivo, String nome, int bytes, String? pasta})>[];
       final nomesUsados = <String>{};
       final deFora = <String>[];
       for (final arq in filesToSend) {
         final String nome;
+        String? pasta;
         final int tamanho;
         if (arq is io.File) {
           nome = arq.path.split(io.Platform.pathSeparator).last;
           tamanho = await arq.length();
+          pasta = arq.parent.path.split(io.Platform.pathSeparator).last;
         } else {
           nome = (arq as PlatformFile).name;
           tamanho = arq.size;
         }
         if (tamanho > maxBytesPorArquivo) {
           deFora.add('$nome (acima de 10 MB)');
-        } else if (!nomesUsados.add(nomeNoServidor(nome).toLowerCase())) {
+        } else if (!nomesUsados.add('${pasta ?? ''}/${nomeNoServidor(nome)}'.toLowerCase())) {
           deFora.add('$nome (nome repetido)');
         } else {
-          prontos.add((arquivo: arq as Object, nome: nome, bytes: tamanho));
-          if (arq is io.File) {
-            final pasta = arq.parent.path.split(io.Platform.pathSeparator).last;
-            fileToSubdirMap[nomeNoServidor(nome)] = (pasta: pasta, original: nome);
-          }
+          prontos.add((arquivo: arq as Object, nome: nome, bytes: tamanho, pasta: pasta));
         }
       }
       final avisoDeFora = deFora.isEmpty
@@ -649,11 +648,14 @@ class _AutomacaoFiscalScreenState extends State<AutomacaoFiscalScreen> {
       }
 
       setState(() => _enviandoArquivos = true);
-      final lotes = dividirEmLotes(prontos, (p) => p.bytes);
+      total = prontos.length;
+      final lotes = [
+        for (final pasta in {for (final p in prontos) p.pasta})
+          ...dividirEmLotes(prontos.where((p) => p.pasta == pasta).toList(), (p) => p.bytes),
+      ];
       final uri = Uri.parse('${ApiLinks.baseUrl}/api/automacao-fiscal/upload-lote');
       int sucessoCount = 0;
       int erroCount = 0;
-      int enviados = 0;
       String ultimoResultado = '';
 
       for (var n = 0; n < lotes.length; n++) {
@@ -668,6 +670,8 @@ class _AutomacaoFiscalScreenState extends State<AutomacaoFiscalScreen> {
         }
         final tenantHeaders = Map<String, String>.from(TenantContext.headers);
         request.headers.addAll(tenantHeaders);
+        final pastaDoLote = lotes[n].first.pasta;
+        if (pastaDoLote != null) request.fields['subpasta'] = pastaDoLote;
 
         for (final item in lotes[n]) {
           final arq = item.arquivo;
@@ -713,12 +717,16 @@ class _AutomacaoFiscalScreenState extends State<AutomacaoFiscalScreen> {
         // No Desktop (Windows/Linux/Mac), move os arquivos locais para sucesso ou erro
         if (rootDir != null) {
           final sep = io.Platform.pathSeparator;
-          final doLote = {for (final item in lotes[n]) nomeNoServidor(item.nome)};
+          final doLote = {
+            for (final item in lotes[n])
+              if (item.pasta != null)
+                nomeNoServidor(item.nome): (pasta: item.pasta!, original: item.nome),
+          };
           for (final log in novosLogs) {
             final status = (log['status'] ?? '').toString().toUpperCase();
             final arquivoNome = (log['arquivo'] ?? '').toString();
             final msgErro = (log['mensagem'] ?? '').toString();
-            final local = doLote.contains(arquivoNome) ? fileToSubdirMap[arquivoNome] : null;
+            final local = doLote[arquivoNome];
 
             if (local != null) {
               final isSucesso = status == 'SUCESSO' || _ehJaImportado(log);
@@ -726,7 +734,7 @@ class _AutomacaoFiscalScreenState extends State<AutomacaoFiscalScreen> {
 
               final sourcePath = '${rootDir.path}$sep${local.pasta}$sep${local.original}';
               final destDirPath = '${rootDir.path}$sep${local.pasta}$sep$destFolder';
-              final destPath = '$destDirPath$sep${local.original}';
+              var destPath = '$destDirPath$sep${local.original}';
 
               try {
                 final destDir = io.Directory(destDirPath);
@@ -735,6 +743,9 @@ class _AutomacaoFiscalScreenState extends State<AutomacaoFiscalScreen> {
                 }
                 final sourceFile = io.File(sourcePath);
                 if (await sourceFile.exists()) {
+                  if (await io.File(destPath).exists()) {
+                    destPath = '$destDirPath$sep${DateTime.now().millisecondsSinceEpoch}_${local.original}';
+                  }
                   await sourceFile.rename(destPath);
                   if (isSucesso) {
                     sucessoCount++;
@@ -775,7 +786,14 @@ class _AutomacaoFiscalScreenState extends State<AutomacaoFiscalScreen> {
       _snack('$mensagem$avisoDeFora', error: deFora.isNotEmpty);
       await _carregar();
     } catch (e, st) {
-      if (mounted) _snack('Erro ao enviar arquivos: $e', error: true);
+      if (mounted) {
+        _snack(
+            enviados > 0
+                ? 'Envio interrompido: $enviados de $total arquivos já foram processados. Confira os registros antes de reenviar. ($e)'
+                : 'Erro ao enviar arquivos: $e',
+            error: true);
+        if (enviados > 0) await _carregar();
+      }
       AppLogger.i.error('[AutomacaoFiscal] Erro no upload em lote: $e', st);
     } finally {
       if (mounted) setState(() => _enviandoArquivos = false);
