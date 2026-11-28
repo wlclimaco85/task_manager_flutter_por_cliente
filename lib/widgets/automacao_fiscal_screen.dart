@@ -12,6 +12,7 @@ import '../models/auth_utility.dart';
 import '../services/network_caller.dart';
 import '../utils/api_links.dart';
 import '../utils/app_logger.dart';
+import '../utils/envio_em_lotes.dart';
 import '../utils/grid_colors.dart';
 import '../utils/tenant_context.dart';
 import '../services/consulta_cnpj_service.dart';
@@ -559,11 +560,14 @@ class _AutomacaoFiscalScreenState extends State<AutomacaoFiscalScreen> {
       final targetSubdirs = ['boletos', 'speds', 'sintegra', 'xmls'];
 
       List<dynamic> filesToSend = [];
-      Map<String, String> fileToSubdirMap = {};
+      final fileToSubdirMap = <String, ({String pasta, String original})>{};
       String? dirPath;
       io.Directory? rootDir;
 
-      if (!kIsWeb) {
+      // No celular não há "pasta raiz": o usuário escolhe os arquivos.
+      final noCelular = defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS;
+      if (!kIsWeb && !noCelular) {
         dirPath = _pastaRaizCtrl.text.trim();
         if (dirPath.isEmpty) {
           _snack('Pasta raiz não configurada.', error: true);
@@ -588,7 +592,6 @@ class _AutomacaoFiscalScreenState extends State<AutomacaoFiscalScreen> {
                   final ext = fileName.substring(fileName.lastIndexOf('.')).toLowerCase();
                   if (allowedExtensions.contains(ext)) {
                     filesToSend.add(item);
-                    fileToSubdirMap[fileName] = subdirName;
                   }
                 }
               }
@@ -611,51 +614,94 @@ class _AutomacaoFiscalScreenState extends State<AutomacaoFiscalScreen> {
         filesToSend = result.files;
       }
 
-      setState(() => _enviandoArquivos = true);
-      _snack('Enviando ${filesToSend.length} arquivo(s)/ZIP para o servidor e processando...');
-
-      final uri = Uri.parse('${ApiLinks.baseUrl}/api/automacao-fiscal/upload-lote');
-      final request = http.MultipartRequest('POST', uri);
-
-      final token = AuthUtility.userInfo?.token;
-      if (token != null && token.isNotEmpty) {
-        request.headers['Authorization'] = 'Bearer $token';
-      }
-      final tenantHeaders = Map<String, String>.from(TenantContext.headers);
-      request.headers.addAll(tenantHeaders);
-
+      // Separa o que não pode ir: grande demais ou com nome que o servidor sobrescreveria.
+      final prontos = <({Object arquivo, String nome, int bytes})>[];
+      final nomesUsados = <String>{};
+      final deFora = <String>[];
       for (final arq in filesToSend) {
-        if (!kIsWeb && arq is io.File) {
-          final bytes = await arq.readAsBytes();
-          final fileName = arq.path.split(io.Platform.pathSeparator).last;
-          request.files.add(http.MultipartFile.fromBytes(
-            'files',
-            bytes,
-            filename: fileName,
-          ));
-        } else if (arq is PlatformFile) {
-          Uint8List? bytes = arq.bytes;
-          if (bytes == null && arq.path != null) {
-            bytes = await io.File(arq.path!).readAsBytes();
-          }
-          if (bytes != null) {
-            request.files.add(http.MultipartFile.fromBytes(
-              'files',
-              bytes,
-              filename: arq.name,
-            ));
+        final String nome;
+        final int tamanho;
+        if (arq is io.File) {
+          nome = arq.path.split(io.Platform.pathSeparator).last;
+          tamanho = await arq.length();
+        } else {
+          nome = (arq as PlatformFile).name;
+          tamanho = arq.size;
+        }
+        if (tamanho > maxBytesPorArquivo) {
+          deFora.add('$nome (acima de 10 MB)');
+        } else if (!nomesUsados.add(nomeNoServidor(nome).toLowerCase())) {
+          deFora.add('$nome (nome repetido)');
+        } else {
+          prontos.add((arquivo: arq as Object, nome: nome, bytes: tamanho));
+          if (arq is io.File) {
+            final pasta = arq.parent.path.split(io.Platform.pathSeparator).last;
+            fileToSubdirMap[nomeNoServidor(nome)] = (pasta: pasta, original: nome);
           }
         }
       }
+      final avisoDeFora = deFora.isEmpty
+          ? ''
+          : ' Não enviados: ${deFora.take(5).join(', ')}${deFora.length > 5 ? ' e mais ${deFora.length - 5}' : ''}.';
+      if (prontos.isEmpty) {
+        _snack('Nenhum arquivo pôde ser enviado.$avisoDeFora', error: true);
+        return;
+      }
 
-      final streamed = await request.send().timeout(const Duration(minutes: 5));
-      final bodyStr = await streamed.stream.bytesToString();
-      if (!mounted) return;
+      setState(() => _enviandoArquivos = true);
+      final lotes = dividirEmLotes(prontos, (p) => p.bytes);
+      final uri = Uri.parse('${ApiLinks.baseUrl}/api/automacao-fiscal/upload-lote');
+      int sucessoCount = 0;
+      int erroCount = 0;
+      int enviados = 0;
+      String ultimoResultado = '';
 
-      if (streamed.statusCode == 200) {
+      for (var n = 0; n < lotes.length; n++) {
+        _snack(lotes.length == 1
+            ? 'Enviando ${prontos.length} arquivo(s)/ZIP para o servidor e processando...'
+            : 'Enviando lote ${n + 1} de ${lotes.length} ($enviados/${prontos.length} arquivos concluídos)...');
+        final request = http.MultipartRequest('POST', uri);
+
+        final token = AuthUtility.userInfo?.token;
+        if (token != null && token.isNotEmpty) {
+          request.headers['Authorization'] = 'Bearer $token';
+        }
+        final tenantHeaders = Map<String, String>.from(TenantContext.headers);
+        request.headers.addAll(tenantHeaders);
+
+        for (final item in lotes[n]) {
+          final arq = item.arquivo;
+          Uint8List? bytes;
+          if (arq is io.File) {
+            bytes = await arq.readAsBytes();
+          } else if (arq is PlatformFile) {
+            bytes = arq.bytes;
+            if (bytes == null && arq.path != null) {
+              bytes = await io.File(arq.path!).readAsBytes();
+            }
+          }
+          if (bytes != null) {
+            request.files.add(http.MultipartFile.fromBytes('files', bytes, filename: item.nome));
+          }
+        }
+
+        final streamed = await request.send().timeout(const Duration(minutes: 5));
+        final bodyStr = await streamed.stream.bytesToString();
+        if (!mounted) return;
+
+        if (streamed.statusCode != 200) {
+          AppLogger.i.warn(
+              '[AutomacaoFiscal] Lote ${n + 1}/${lotes.length} recusado (status ${streamed.statusCode})');
+          _snack(
+              'Erro no envio do lote ${n + 1} de ${lotes.length} (status ${streamed.statusCode}). '
+              '$enviados de ${prontos.length} arquivos já foram processados.$avisoDeFora',
+              error: true);
+          await _carregar();
+          return;
+        }
+        enviados += lotes[n].length;
         final Map<String, dynamic> body = jsonDecode(bodyStr);
-        String mensagem = 'Execução concluída com sucesso!';
-        
+
         List<Map<String, dynamic>> novosLogs = [];
         if (body['ultimosLogs'] != null && body['ultimosLogs'] is List) {
           novosLogs = List<Map<String, dynamic>>.from(
@@ -664,25 +710,23 @@ class _AutomacaoFiscalScreenState extends State<AutomacaoFiscalScreen> {
                   .map((e) => Map<String, dynamic>.from(e)));
         }
 
-        int sucessoCount = 0;
-        int erroCount = 0;
-
         // No Desktop (Windows/Linux/Mac), move os arquivos locais para sucesso ou erro
-        if (!kIsWeb && rootDir != null) {
+        if (rootDir != null) {
           final sep = io.Platform.pathSeparator;
+          final doLote = {for (final item in lotes[n]) nomeNoServidor(item.nome)};
           for (final log in novosLogs) {
             final status = (log['status'] ?? '').toString().toUpperCase();
             final arquivoNome = (log['arquivo'] ?? '').toString();
             final msgErro = (log['mensagem'] ?? '').toString();
+            final local = doLote.contains(arquivoNome) ? fileToSubdirMap[arquivoNome] : null;
 
-            if (fileToSubdirMap.containsKey(arquivoNome)) {
-              final subdirName = fileToSubdirMap[arquivoNome]!;
+            if (local != null) {
               final isSucesso = status == 'SUCESSO' || _ehJaImportado(log);
               final destFolder = isSucesso ? 'sucesso' : 'erro';
 
-              final sourcePath = '${rootDir.path}$sep$subdirName$sep$arquivoNome';
-              final destDirPath = '${rootDir.path}$sep$subdirName$sep$destFolder';
-              final destPath = '$destDirPath$sep$arquivoNome';
+              final sourcePath = '${rootDir.path}$sep${local.pasta}$sep${local.original}';
+              final destDirPath = '${rootDir.path}$sep${local.pasta}$sep$destFolder';
+              final destPath = '$destDirPath$sep${local.original}';
 
               try {
                 final destDir = io.Directory(destDirPath);
@@ -698,7 +742,7 @@ class _AutomacaoFiscalScreenState extends State<AutomacaoFiscalScreen> {
                     erroCount++;
                     // Grava relatório de erros dentro da pasta erro
                     final relatorioFile = io.File('$destDirPath${sep}relatorio_erros.txt');
-                    final linhaLog = '[${DateTime.now().toIso8601String()}] $arquivoNome: $msgErro\r\n';
+                    final linhaLog = '[${DateTime.now().toIso8601String()}] ${local.original}: $msgErro\r\n';
                     await relatorioFile.writeAsString(linhaLog, mode: io.FileMode.append);
                   }
                 }
@@ -709,27 +753,27 @@ class _AutomacaoFiscalScreenState extends State<AutomacaoFiscalScreen> {
           }
         }
 
-        if (body['ultimoResultado'] != null) {
-          final res = body['ultimoResultado'].toString().trim();
-          if (res.isNotEmpty) {
-            if (!kIsWeb && (sucessoCount > 0 || erroCount > 0)) {
-              mensagem = 'Execução concluída ($res). Movidos localmente: $sucessoCount sucesso, $erroCount erro.';
-            } else {
-              mensagem = 'Execução concluída ($res).';
-            }
-            _ultimoResultado = res;
-          }
+        final res = body['ultimoResultado']?.toString().trim() ?? '';
+        if (res.isNotEmpty) {
+          ultimoResultado = res;
+          _ultimoResultado = res;
         }
         if (body['ultimaExecucao'] != null) {
           _ultimaExecucao = DateTime.tryParse(body['ultimaExecucao'].toString());
         }
         _logs = novosLogs;
-
-        _snack(mensagem);
-        await _carregar();
-      } else {
-        _snack('Erro no envio (status ${streamed.statusCode}): $bodyStr', error: true);
       }
+
+      var mensagem = lotes.length > 1
+          ? 'Execução concluída: $enviados arquivos em ${lotes.length} lotes.'
+          : ultimoResultado.isEmpty
+              ? 'Execução concluída com sucesso!'
+              : 'Execução concluída ($ultimoResultado).';
+      if (sucessoCount > 0 || erroCount > 0) {
+        mensagem = '$mensagem Movidos localmente: $sucessoCount sucesso, $erroCount erro.';
+      }
+      _snack('$mensagem$avisoDeFora', error: deFora.isNotEmpty);
+      await _carregar();
     } catch (e, st) {
       if (mounted) _snack('Erro ao enviar arquivos: $e', error: true);
       AppLogger.i.error('[AutomacaoFiscal] Erro no upload em lote: $e', st);
