@@ -10,6 +10,7 @@ import '../utils/file_saver_compat.dart';
 import '../utils/grid_colors.dart';
 import '../utils/planilha_acao.dart';
 import '../utils/planilha_acrescentar.dart';
+import '../utils/planilha_estilo.dart';
 import '../utils/planilha_formula.dart';
 import '../utils/planilha_tenant.dart';
 import '../utils/planilha_tipos.dart';
@@ -23,6 +24,14 @@ import 'publicar_menu_dialog.dart';
 
 /// Planilha tipo Excel: celulas com formulas, colar do Excel, importar/exportar .xlsx, salvar por empresa/parceiro e
 /// (MASTER) trazer dados do sistema com SELECT. Cores somente pelos tokens GridColors do proprio app.
+/// Copia do conteudo para desfazer/refazer.
+class _Instantanea {
+  final Map<String, String> celulas;
+  final Map<String, EstiloCelula> estilos;
+  final Map<String, ColunaPlanilha> colunas;
+  const _Instantanea(this.celulas, this.estilos, this.colunas);
+}
+
 class PlanilhaView extends StatefulWidget {
   final PlanilhaService? servico;
   final AcaoJavaService? acoes;
@@ -81,6 +90,12 @@ class _PlanilhaViewState extends State<PlanilhaView> {
   bool _ocupado = false;
 
   Map<String, ColunaPlanilha> _colunas = {};
+  Map<String, EstiloCelula> _estilos = {};
+
+  // desfazer/refazer: um passo por celula editada (nao por tecla) e por formatacao aplicada
+  final List<_Instantanea> _pilhaDesfazer = [];
+  final List<_Instantanea> _pilhaRefazer = [];
+  String? _editandoRef;
   int? _versao;
   bool _dono = true;
   bool _podeEditar = true;
@@ -428,6 +443,8 @@ class _PlanilhaViewState extends State<PlanilhaView> {
     }
     // MASTER digitando na propria coluna de empresa/parceiro: nao repreencher no meio da digitacao
     final editandoTenant = _ehColunaDeTenant(_coluna);
+    if (_editandoRef != _selecionada) _historico();
+    _editandoRef = _selecionada;
     setState(() {
       if (valor.isEmpty) {
         _celulas.remove(_selecionada);
@@ -439,6 +456,7 @@ class _PlanilhaViewState extends State<PlanilhaView> {
   }
 
   void _selecionar(int linha, int coluna) {
+    _editandoRef = null;
     setState(() {
       _linha = linha.clamp(0, kPlanilhaMaxLinhas - 1);
       _coluna = coluna.clamp(0, kPlanilhaMaxColunas - 1);
@@ -452,12 +470,67 @@ class _PlanilhaViewState extends State<PlanilhaView> {
     _barra.text = v;
   }
 
+  // ------------------------------------------------------------------ desfazer / refazer e formatacao
+
+  static const int _limiteHistorico = 50;
+
+  /// Guarda o estado atual antes de uma mudanca. Mudanca nova apaga o que era "refazer".
+  void _historico() {
+    _pilhaDesfazer.add(_Instantanea(Map.of(_celulas), Map.of(_estilos), Map.of(_colunas)));
+    if (_pilhaDesfazer.length > _limiteHistorico) _pilhaDesfazer.removeAt(0);
+    _pilhaRefazer.clear();
+  }
+
+  void _restaurar(_Instantanea s) {
+    setState(() {
+      _celulas = Map.of(s.celulas);
+      _estilos = Map.of(s.estilos);
+      _colunas = Map.of(s.colunas);
+      _calculo = PlanilhaCalculo(_celulas);
+      _editandoRef = null;
+      _alterada = true;
+      _sincronizar();
+    });
+  }
+
+  void _desfazerAcao() {
+    if (_pilhaDesfazer.isEmpty) return;
+    _pilhaRefazer.add(_Instantanea(Map.of(_celulas), Map.of(_estilos), Map.of(_colunas)));
+    _restaurar(_pilhaDesfazer.removeLast());
+  }
+
+  void _refazerAcao() {
+    if (_pilhaRefazer.isEmpty) return;
+    _pilhaDesfazer.add(_Instantanea(Map.of(_celulas), Map.of(_estilos), Map.of(_colunas)));
+    _restaurar(_pilhaRefazer.removeLast());
+  }
+
+  /// Aplica uma mudanca de formatacao na celula selecionada (um passo de desfazer).
+  void _aplicarEstilo(EstiloCelula Function(EstiloCelula atual) mudar) {
+    if (!_podeEditar || _bloqueada(_coluna)) return;
+    _historico();
+    setState(() {
+      final ref = _selecionada;
+      final novo = mudar(_estilos[ref] ?? const EstiloCelula());
+      if (novo.vazio) {
+        _estilos.remove(ref);
+      } else {
+        _estilos[ref] = novo;
+      }
+      _alterada = true;
+    });
+  }
+
   /// Troca a planilha aberta (conteudo, tipos de coluna, versao e permissoes).
   void _substituir(Map<String, String> celulas, {int? id, String? nome, PlanilhaDados? de}) {
+    _pilhaDesfazer.clear();
+    _pilhaRefazer.clear();
+    _editandoRef = null;
     setState(() {
       final nova = _planilhaDoUsuario && celulas.isEmpty;
       _celulas = nova ? cabecalhosDoTenant(_sessao) : _comTenant(Map.of(celulas));
       _calculo = PlanilhaCalculo(_celulas);
+      _estilos = Map.of(de?.estilos ?? const {});
       _id = id;
       _colunas = Map.of(de?.colunas ?? const {});
       _versao = de?.versao;
@@ -557,6 +630,7 @@ class _PlanilhaViewState extends State<PlanilhaView> {
         _avisar('A rotina criaria colunas além do limite da planilha.', erro: true);
         return;
       }
+      _historico();
       setState(() {
         _celulas = novas;
         _aposMudanca();
@@ -609,6 +683,7 @@ class _PlanilhaViewState extends State<PlanilhaView> {
     if (ocupadas > 1 && !await _confirmar('$ocupadas células preenchidas serão substituídas. Continuar?')) {
       return false;
     }
+    _historico();
     if (!inserirBloco(_celulas, _linha, _coluna, bloco)) {
       _avisar('Os dados passam do limite de $kPlanilhaMaxLinhas linhas e $kPlanilhaMaxColunas colunas.', erro: true);
       return false;
@@ -650,6 +725,7 @@ class _PlanilhaViewState extends State<PlanilhaView> {
       nome: _nome.text.trim(),
       celulas: _celulas,
       colunas: _colunas,
+      estilos: _estilos,
       versao: _podeEditar ? _versao : null);
 
   Future<void> _salvar() => _executar('salvar a planilha', () async {
@@ -820,6 +896,7 @@ class _PlanilhaViewState extends State<PlanilhaView> {
               clipBehavior: Clip.antiAlias,
               decoration: _cartao(),
               child: Column(children: [
+                _barraFormatacao(),
                 _barraFormula(),
                 Expanded(child: _grade(linhas, colunas)),
               ]),
@@ -984,6 +1061,110 @@ class _PlanilhaViewState extends State<PlanilhaView> {
         ),
       );
 
+  /// Cores da paleta de texto e de fundo (rotulo, hex).
+  static const List<(String, String)> _paletaCores = [
+    ('Preto', '#000000'),
+    ('Vermelho', '#D32F2F'),
+    ('Laranja', '#F57C00'),
+    ('Amarelo', '#FBC02D'),
+    ('Verde', '#388E3C'),
+    ('Azul', '#1976D2'),
+    ('Roxo', '#7B1FA2'),
+    ('Cinza', '#9E9E9E'),
+  ];
+
+  Color _corHex(String hex) => Color(int.parse('FF${hex.substring(1)}', radix: 16));
+
+  /// Barra de formatacao no estilo de planilhas: desfazer/refazer, negrito/italico/tachado, cores, alinhamento,
+  /// formato de numero e casas decimais. Age na celula selecionada.
+  Widget _barraFormatacao() {
+    final e = _estilos[_selecionada] ?? const EstiloCelula();
+    final podeAcao = _podeEditar && !_ocupado && !_bloqueada(_coluna);
+    final casas = e.casas ?? (e.formato == 'percentual' ? 0 : 2);
+
+    Widget ic(IconData icone, String dica, VoidCallback? aoTocar, {bool ativo = false}) => IconButton(
+          tooltip: dica,
+          onPressed: aoTocar,
+          icon: Icon(icone, size: 20),
+          color: ativo ? GridColors.primary : _tintaSuave,
+          style: IconButton.styleFrom(backgroundColor: ativo ? GridColors.primarySoft : null),
+        );
+
+    Widget seletorCor(String dica, IconData icone, String? atual, void Function(String? cor) aplicar) =>
+        PopupMenuButton<String>(
+          tooltip: dica,
+          icon: Icon(icone, size: 20, color: atual != null ? _corHex(atual) : _tintaSuave),
+          enabled: podeAcao,
+          onSelected: (v) => aplicar(v.isEmpty ? null : v),
+          itemBuilder: (_) => [
+            const PopupMenuItem<String>(value: '', child: Text('Sem cor')),
+            for (final c in _paletaCores)
+              PopupMenuItem<String>(
+                value: c.$2,
+                child: Row(children: [
+                  CircleAvatar(radius: 8, backgroundColor: _corHex(c.$2)),
+                  const SizedBox(width: 8),
+                  Text(c.$1),
+                ]),
+              ),
+          ],
+        );
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: GridColors.divider))),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(children: [
+          ic(Icons.undo, 'Desfazer', _pilhaDesfazer.isEmpty || _ocupado ? null : _desfazerAcao),
+          ic(Icons.redo, 'Refazer', _pilhaRefazer.isEmpty || _ocupado ? null : _refazerAcao),
+          _separador(),
+          ic(Icons.format_bold, 'Negrito', podeAcao ? () => _aplicarEstilo((a) => a.copyWith(negrito: !a.negrito)) : null,
+              ativo: e.negrito),
+          ic(Icons.format_italic, 'Itálico',
+              podeAcao ? () => _aplicarEstilo((a) => a.copyWith(italico: !a.italico)) : null,
+              ativo: e.italico),
+          ic(Icons.format_strikethrough, 'Tachado',
+              podeAcao ? () => _aplicarEstilo((a) => a.copyWith(tachado: !a.tachado)) : null,
+              ativo: e.tachado),
+          _separador(),
+          seletorCor('Cor do texto', Icons.format_color_text, e.corTexto,
+              (cor) => _aplicarEstilo((a) => a.copyWith(corTexto: cor))),
+          seletorCor('Cor de fundo', Icons.format_color_fill, e.corFundo,
+              (cor) => _aplicarEstilo((a) => a.copyWith(corFundo: cor))),
+          _separador(),
+          ic(Icons.format_align_left, 'Alinhar à esquerda',
+              podeAcao ? () => _aplicarEstilo((a) => a.copyWith(alinhamento: 'esquerda')) : null,
+              ativo: e.alinhamento == 'esquerda'),
+          ic(Icons.format_align_center, 'Centralizar',
+              podeAcao ? () => _aplicarEstilo((a) => a.copyWith(alinhamento: 'centro')) : null,
+              ativo: e.alinhamento == 'centro'),
+          ic(Icons.format_align_right, 'Alinhar à direita',
+              podeAcao ? () => _aplicarEstilo((a) => a.copyWith(alinhamento: 'direita')) : null,
+              ativo: e.alinhamento == 'direita'),
+          _separador(),
+          PopupMenuButton<String>(
+            tooltip: 'Formato do número',
+            icon: Icon(Icons.numbers, size: 20, color: e.formato != null ? GridColors.primary : _tintaSuave),
+            enabled: podeAcao,
+            onSelected: (v) => _aplicarEstilo((a) => a.copyWith(formato: v == 'texto' ? null : v)),
+            itemBuilder: (_) => const [
+              PopupMenuItem<String>(value: 'texto', child: Text('Texto (padrão)')),
+              PopupMenuItem<String>(value: 'numero', child: Text('Número')),
+              PopupMenuItem<String>(value: 'moeda', child: Text('Moeda (R\$)')),
+              PopupMenuItem<String>(value: 'percentual', child: Text('Porcentagem')),
+            ],
+          ),
+          ic(Icons.exposure_neg_1, 'Menos casas decimais',
+              podeAcao && casas > 0 ? () => _aplicarEstilo((a) => a.copyWith(casas: casas - 1)) : null),
+          ic(Icons.exposure_plus_1, 'Mais casas decimais',
+              podeAcao && casas < EstiloCelula.maxCasas ? () => _aplicarEstilo((a) => a.copyWith(casas: casas + 1)) : null),
+        ]),
+      ),
+    );
+  }
+
   Widget _barraFormula() => Container(
         padding: const EdgeInsets.all(8),
         decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: GridColors.divider))),
@@ -1055,14 +1236,29 @@ class _PlanilhaViewState extends State<PlanilhaView> {
       final pos = posicao(ref);
       // zebra: linhas pares (2, 4, ...) em tom um pouco mais escuro
       final zebra = (pos?.$1 ?? 0).isOdd ? GridColors.surfaceMuted : null;
+      final e = _estilos[ref] ?? const EstiloCelula();
+      final numero = lerNumero(texto);
+      final mostrado = erro ? texto : exibirComEstilo(texto, e, numero);
+      final alinhamento = switch (e.alinhamento) {
+        'centro' => Alignment.center,
+        'direita' => Alignment.centerRight,
+        'esquerda' => Alignment.centerLeft,
+        _ => numero != null ? Alignment.centerRight : Alignment.centerLeft,
+      };
       return caixa(
         _largura(pos?.$2 ?? 0),
-        Text(texto,
+        Text(mostrado,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 13, color: erro ? GridColors.error : _tinta)),
-        fundo: zebra,
-        alinhamento: lerNumero(texto) != null ? Alignment.centerRight : Alignment.centerLeft,
+            style: TextStyle(
+              fontSize: 13,
+              color: erro ? GridColors.error : (e.corTexto != null ? _corHex(e.corTexto!) : _tinta),
+              fontWeight: e.negrito ? FontWeight.w700 : null,
+              fontStyle: e.italico ? FontStyle.italic : null,
+              decoration: e.tachado ? TextDecoration.lineThrough : null,
+            )),
+        fundo: e.corFundo != null ? _corHex(e.corFundo!) : zebra,
+        alinhamento: alinhamento,
       );
     }
 

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import '../utils/api_links.dart';
+import '../utils/planilha_estilo.dart';
 import '../utils/tenant_context.dart';
 
 class PlanilhaResumo {
@@ -56,6 +57,9 @@ class PlanilhaDados {
   /// Chave = letra da coluna.
   final Map<String, ColunaPlanilha> colunas;
 
+  /// Formatacao por celula (chave = referencia, ex.: A1).
+  final Map<String, EstiloCelula> estilos;
+
   /// Volta no salvar: se outra pessoa salvou antes, o servidor recusa.
   final int? versao;
   final bool dono;
@@ -65,6 +69,7 @@ class PlanilhaDados {
       required this.nome,
       required this.celulas,
       this.colunas = const {},
+      this.estilos = const {},
       this.versao,
       this.dono = true,
       this.podeEditar = true});
@@ -196,6 +201,10 @@ class PlanilhaService {
       'nome': p.nome,
       'celulas': p.celulas,
       'colunas': {for (final e in p.colunas.entries) e.key: e.value.toJson()},
+      'estilos': {
+        for (final e in p.estilos.entries)
+          if (!e.value.vazio) e.key: e.value.toJson()
+      },
       if (p.id != null && p.versao != null) 'versao': p.versao,
     };
     final r = p.id == null
@@ -285,6 +294,10 @@ class PlanilhaService {
       colunas: {
         for (final e in ((j['colunas'] as Map?) ?? const {}).entries)
           '${e.key}': ColunaPlanilha.fromJson(e.value as Map<String, dynamic>)
+      },
+      estilos: {
+        for (final e in ((j['estilos'] as Map?) ?? const {}).entries)
+          '${e.key}': EstiloCelula.fromJson(Map<String, dynamic>.from(e.value as Map))
       },
       versao: (j['versao'] as num?)?.toInt(),
       dono: j['dono'] != false,
