@@ -47,7 +47,13 @@ class PlanilhaView extends StatefulWidget {
 class _PlanilhaViewState extends State<PlanilhaView> {
   static const double _alturaLinha = 44;
   double _larguraColuna = 120;
+  // largura individual ajustada arrastando a borda do cabecalho (zoom escala todas)
+  final Map<int, double> _larguraPorColuna = {};
+  final ScrollController _rolagemH = ScrollController();
+  final ScrollController _rolagemV = ScrollController();
   static const double _larguraIndice = 52;
+
+  double _largura(int c) => _larguraPorColuna[c] ?? _larguraColuna;
 
   late final PlanilhaService _svc = widget.servico ?? PlanilhaService();
   late final AcaoJavaService _acoesSvc = widget.acoes ?? AcaoJavaService();
@@ -221,12 +227,23 @@ class _PlanilhaViewState extends State<PlanilhaView> {
     }
   }
 
-  void _mudarLargura(double passo) =>
-      setState(() => _larguraColuna = (_larguraColuna + passo).clamp(60.0, 320.0));
+  void _mudarLargura(double passo) => setState(() {
+        final nova = (_larguraColuna + passo).clamp(60.0, 320.0);
+        final razao = nova / _larguraColuna;
+        for (final c in _larguraPorColuna.keys.toList()) {
+          _larguraPorColuna[c] = (_larguraPorColuna[c]! * razao).clamp(40.0, 480.0).toDouble();
+        }
+        _larguraColuna = nova;
+      });
+
+  void _redimensionarColuna(int c, double dx) => setState(() {
+        _larguraPorColuna[c] = (_largura(c) + dx).clamp(40.0, 480.0).toDouble();
+      });
 
   Future<void> _novaFonte() async {
     final r = await showDialog<ConsultaPlanilha>(
-        context: context, builder: (_) => DadosSistemaDialog(servico: _svc, celulaInicial: _selecionada));
+        context: context,
+        builder: (_) => DadosSistemaDialog(servico: _svc, celulaInicial: _selecionada, sqlLivre: _podeConsultar));
     final sql = r?.sql;
     if (r == null || sql == null) return;
     await _gravarFonte(
@@ -253,7 +270,8 @@ class _PlanilhaViewState extends State<PlanilhaView> {
     }
     final r = await showDialog<ConsultaPlanilha>(
         context: context,
-        builder: (_) => DadosSistemaDialog(servico: _svc, celulaInicial: antiga.celula, editando: antiga));
+        builder: (_) => DadosSistemaDialog(
+            servico: _svc, celulaInicial: antiga.celula, editando: antiga, sqlLivre: _podeConsultar));
     final sql = r?.sql;
     if (r == null || sql == null) return;
     await _gravarFonte(
@@ -349,8 +367,11 @@ class _PlanilhaViewState extends State<PlanilhaView> {
     _nome.dispose();
     _barra.dispose();
     _celula.dispose();
+    _rolagemH.dispose();
+    _rolagemV.dispose();
     super.dispose();
   }
+
 
   Future<void> _executar(String acao, Future<void> Function() tarefa) async {
     setState(() => _ocupado = true);
@@ -715,7 +736,8 @@ class _PlanilhaViewState extends State<PlanilhaView> {
       });
 
   Future<void> _dadosDoSistema() async {
-    final r = await showDialog<ConsultaPlanilha>(context: context, builder: (_) => DadosSistemaDialog(servico: _svc));
+    final r = await showDialog<ConsultaPlanilha>(
+        context: context, builder: (_) => DadosSistemaDialog(servico: _svc, sqlLivre: _podeConsultar));
     if (r == null) return;
     final linhaInicial = _linha, colunaInicial = _coluna;
     final gravou = await _gravarBloco([
@@ -896,7 +918,7 @@ class _PlanilhaViewState extends State<PlanilhaView> {
               _botao(Icons.upload_file, 'Importar Excel', _importar),
               _botao(Icons.download, 'Exportar Excel', _exportar),
               _botao(Icons.content_paste, 'Colar', _colar),
-              if (_podeConsultar && !_construindo && widget.modeloId == null) ...[
+              if (!_construindo && widget.modeloId == null) ...[
                 _separador(),
                 FilledButton.icon(
                   onPressed: _ocupado ? null : _dadosDoSistema,
@@ -1030,15 +1052,38 @@ class _PlanilhaViewState extends State<PlanilhaView> {
     Widget valor(String ref) {
       final texto = _calculo.exibir(ref);
       final erro = texto.startsWith('#') && (_celulas[ref] ?? '').startsWith('=');
+      final pos = posicao(ref);
+      // zebra: linhas pares (2, 4, ...) em tom um pouco mais escuro
+      final zebra = (pos?.$1 ?? 0).isOdd ? GridColors.surfaceMuted : null;
       return caixa(
-        _larguraColuna,
+        _largura(pos?.$2 ?? 0),
         Text(texto,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(fontSize: 13, color: erro ? GridColors.error : _tinta)),
+        fundo: zebra,
         alinhamento: lerNumero(texto) != null ? Alignment.centerRight : Alignment.centerLeft,
       );
     }
+
+    // cabecalho de coluna com alca na borda direita para aumentar/diminuir so essa coluna
+    Widget cabecalhoColuna(int c) => Stack(children: [
+          titulo(_largura(c), nomeColuna(c), c == _coluna),
+          Positioned(
+            right: 0,
+            top: 0,
+            bottom: 0,
+            width: 10,
+            child: MouseRegion(
+              cursor: SystemMouseCursors.resizeColumn,
+              child: GestureDetector(
+                key: ValueKey('redimensionar-${nomeColuna(c)}'),
+                behavior: HitTestBehavior.opaque,
+                onHorizontalDragUpdate: (d) => _redimensionarColuna(c, d.delta.dx),
+              ),
+            ),
+          ),
+        ]);
 
     // caixa de marcar so aparece em linha com dados (ou na selecionada), para nao encher a grade vazia
     final linhasComDados = <int>{for (final ref in _celulas.keys) posicao(ref)?.$1 ?? -1};
@@ -1054,7 +1099,7 @@ class _PlanilhaViewState extends State<PlanilhaView> {
       if (tipo.tipo == 'check') {
         if (!selecionada && !linhasComDados.contains(l)) return null;
         return caixa(
-          _larguraColuna,
+          _largura(c),
           Checkbox(
               key: ValueKey('check-$ref'),
               value: marcado(texto),
@@ -1069,7 +1114,7 @@ class _PlanilhaViewState extends State<PlanilhaView> {
           key: ValueKey('escolher-$ref'),
           onTap: () => _escolherValor(l, c, tipo),
           child: caixa(
-            _larguraColuna,
+            _largura(c),
             Row(children: [
               Expanded(
                   child: Text(texto,
@@ -1086,18 +1131,29 @@ class _PlanilhaViewState extends State<PlanilhaView> {
 
     final temSoma = _colunas.values.any((t) => t.tipo == 'soma');
 
+    final larguraTotal = _larguraIndice + List.generate(colunas, _largura).fold<double>(0, (a, b) => a + b);
+
+    // barras sempre visiveis: vertical e horizontal, com controladores proprios
     return Scrollbar(
+      controller: _rolagemH,
+      thumbVisibility: true,
+      notificationPredicate: (n) => n.depth == 0,
       child: SingleChildScrollView(
+        controller: _rolagemH,
         scrollDirection: Axis.horizontal,
         child: SizedBox(
-          width: _larguraIndice + colunas * _larguraColuna,
+          width: larguraTotal,
           child: Column(children: [
             Row(children: [
               titulo(_larguraIndice, '', false),
-              for (var c = 0; c < colunas; c++) titulo(_larguraColuna, nomeColuna(c), c == _coluna),
+              for (var c = 0; c < colunas; c++) cabecalhoColuna(c),
             ]),
             Expanded(
-              child: ListView.builder(
+              child: Scrollbar(
+                controller: _rolagemV,
+                thumbVisibility: true,
+                child: ListView.builder(
+                controller: _rolagemV,
                 itemExtent: _alturaLinha,
                 itemCount: linhas,
                 itemBuilder: (_, l) => Row(children: [
@@ -1107,7 +1163,7 @@ class _PlanilhaViewState extends State<PlanilhaView> {
                       especial
                     else if (l == _linha && c == _coluna)
                       caixa(
-                        _larguraColuna,
+                        _largura(c),
                         TextField(
                           key: ValueKey('editor-${endereco(l, c)}'),
                           controller: _celula,
@@ -1140,13 +1196,14 @@ class _PlanilhaViewState extends State<PlanilhaView> {
                       ),
                 ]),
               ),
+              ),
             ),
             if (temSoma)
               Row(children: [
                 titulo(_larguraIndice, 'Σ', false),
                 for (var c = 0; c < colunas; c++)
                   caixa(
-                    _larguraColuna,
+                    _largura(c),
                     Text(
                         _colunas[nomeColuna(c)]?.tipo == 'soma'
                             ? formatarNumero(somaDaColuna(_celulas, _calculo, c))
@@ -1174,7 +1231,9 @@ class DadosSistemaDialog extends StatefulWidget {
   /// Informada pelo Construtor: a consulta vira fonte do modelo (permite mudar a celula e escolher somas).
   final String? celulaInicial;
   final FonteModelo? editando;
-  const DadosSistemaDialog({super.key, required this.servico, this.celulaInicial, this.editando});
+  /// SQL livre (campo SELECT) so quando a tela permite consulta SQL (MASTER). Sem isso: so tabela + colunas.
+  final bool sqlLivre;
+  const DadosSistemaDialog({super.key, required this.servico, this.celulaInicial, this.editando, this.sqlLivre = true});
 
   @override
   State<DadosSistemaDialog> createState() => _DadosSistemaDialogState();
@@ -1291,7 +1350,15 @@ class _DadosSistemaDialogState extends State<DadosSistemaDialog> {
 
   Future<void> _consultar() => _executar(() async {
         _resultado = null;
-        _resultado = await widget.servico.consultar(_sql.text);
+        if (widget.sqlLivre) {
+          _resultado = await widget.servico.consultar(_sql.text);
+          return;
+        }
+        // nao-master: so tabela + colunas escolhidas; o servidor monta o SELECT e confere a tela de acesso
+        final tabela = _tabela;
+        if (tabela == null) return;
+        final colunas = [for (final c in _campos.keys) if (_marcados.contains(c)) c];
+        _resultado = await widget.servico.consultarTabela(tabela, colunas);
       });
 
   @override
@@ -1354,6 +1421,8 @@ class _DadosSistemaDialogState extends State<DadosSistemaDialog> {
               ),
             ],
             const SizedBox(height: 12),
+            // SQL livre so para o MASTER; quem nao e master usa so tabela + colunas
+            if (widget.sqlLivre)
             TextField(
               key: const Key('sql'),
               controller: _sql,

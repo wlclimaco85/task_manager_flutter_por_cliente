@@ -231,6 +231,17 @@ class PlanilhaService {
     );
   }
 
+  /// Consulta sem SQL (nao-master): tabela + colunas. O servidor confere a tela de acesso e monta o SELECT.
+  Future<ConsultaPlanilha> consultarTabela(String tabela, List<String> colunas) async {
+    final j = _json(await TenantContext.post('$_raiz/consultar-tabela', {'tabela': tabela, 'colunas': colunas}),
+        'executar a consulta');
+    return ConsultaPlanilha(
+      [for (final c in j['colunas'] as List) '$c'],
+      [for (final l in j['linhas'] as List) List<Object?>.from(l as List)],
+      j['truncado'] == true,
+    );
+  }
+
   /// Consulta de um campo, com os parametros lidos das colunas (o servidor converte o tipo).
   Future<ConsultaPlanilha> consultarCampo(String sql, Map<String, String> parametros) async {
     final j = _json(
