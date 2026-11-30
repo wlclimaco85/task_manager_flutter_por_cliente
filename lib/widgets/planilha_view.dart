@@ -12,6 +12,7 @@ import '../utils/planilha_acao.dart';
 import '../utils/planilha_acrescentar.dart';
 import '../utils/planilha_estilo.dart';
 import '../utils/planilha_formula.dart';
+import '../utils/planilha_mover_coluna.dart';
 import '../utils/planilha_tenant.dart';
 import '../utils/planilha_tipos.dart';
 import '../utils/tenant_context.dart';
@@ -503,6 +504,30 @@ class _PlanilhaViewState extends State<PlanilhaView> {
     if (_pilhaRefazer.isEmpty) return;
     _pilhaDesfazer.add(_Instantanea(Map.of(_celulas), Map.of(_estilos), Map.of(_colunas)));
     _restaurar(_pilhaRefazer.removeLast());
+  }
+
+  /// Arrastar o cabecalho: move a coluna [de] para a posicao [para]. Colunas de tenant nao se movem (isolamento).
+  void _moverColuna(int de, int para) {
+    if (de == para || !_podeEditar || _ocupado) return;
+    if (_ehColunaDeTenant(de) || _ehColunaDeTenant(para)) {
+      _avisar('Colunas de empresa/parceiro não podem ser movidas.', erro: true);
+      return;
+    }
+    _historico();
+    final r = moverColuna(_celulas, _estilos, _colunas, _fontes, de, para);
+    setState(() {
+      _celulas = r.celulas;
+      _estilos = r.estilos;
+      _colunas = r.colunas;
+      _fontes
+        ..clear()
+        ..addAll(r.fontes);
+      _calculo = PlanilhaCalculo(_celulas);
+      _coluna = novoIndiceDaColuna(_coluna, de, para);
+      _editandoRef = null;
+      _alterada = true;
+      _sincronizar();
+    });
   }
 
   /// Aplica uma mudanca de formatacao na celula selecionada (um passo de desfazer).
@@ -1262,24 +1287,50 @@ class _PlanilhaViewState extends State<PlanilhaView> {
       );
     }
 
-    // cabecalho de coluna com alca na borda direita para aumentar/diminuir so essa coluna
-    Widget cabecalhoColuna(int c) => Stack(children: [
-          titulo(_largura(c), nomeColuna(c), c == _coluna),
-          Positioned(
-            right: 0,
-            top: 0,
-            bottom: 0,
-            width: 10,
-            child: MouseRegion(
-              cursor: SystemMouseCursors.resizeColumn,
-              child: GestureDetector(
-                key: ValueKey('redimensionar-${nomeColuna(c)}'),
-                behavior: HitTestBehavior.opaque,
-                onHorizontalDragUpdate: (d) => _redimensionarColuna(c, d.delta.dx),
+    // cabecalho de coluna: arrastar o nome reordena; a alca na borda direita aumenta/diminui so essa coluna
+    Widget cabecalhoColuna(int c) => DragTarget<int>(
+          onWillAcceptWithDetails: (d) => d.data != c && _podeEditar,
+          onAcceptWithDetails: (d) => _moverColuna(d.data, c),
+          builder: (context, candidatos, _) => Stack(children: [
+            Draggable<int>(
+              key: ValueKey('mover-${nomeColuna(c)}'),
+              data: c,
+              feedback: Material(
+                color: Colors.transparent,
+                child: Container(
+                  width: _largura(c),
+                  height: _alturaLinha,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                      color: GridColors.primarySoft, border: Border.all(color: GridColors.primary, width: 1.5)),
+                  child: Text(nomeColuna(c),
+                      style: const TextStyle(fontWeight: FontWeight.w700, color: GridColors.primary)),
+                ),
+              ),
+              childWhenDragging: Opacity(opacity: 0.4, child: titulo(_largura(c), nomeColuna(c), c == _coluna)),
+              child: Container(
+                decoration: candidatos.isNotEmpty
+                    ? BoxDecoration(border: Border.all(color: GridColors.primary, width: 2))
+                    : null,
+                child: titulo(_largura(c), nomeColuna(c), c == _coluna),
               ),
             ),
-          ),
-        ]);
+            Positioned(
+              right: 0,
+              top: 0,
+              bottom: 0,
+              width: 10,
+              child: MouseRegion(
+                cursor: SystemMouseCursors.resizeColumn,
+                child: GestureDetector(
+                  key: ValueKey('redimensionar-${nomeColuna(c)}'),
+                  behavior: HitTestBehavior.opaque,
+                  onHorizontalDragUpdate: (d) => _redimensionarColuna(c, d.delta.dx),
+                ),
+              ),
+            ),
+          ]),
+        );
 
     // caixa de marcar so aparece em linha com dados (ou na selecionada), para nao encher a grade vazia
     final linhasComDados = <int>{for (final ref in _celulas.keys) posicao(ref)?.$1 ?? -1};
