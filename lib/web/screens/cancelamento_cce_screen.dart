@@ -102,6 +102,7 @@ class _CancelamentoCceScreenState extends State<CancelamentoCceScreen> {
       if (result.success) {
         _historico = result.list ?? [];
       } else {
+        _historico = [];
         _mensagem = result.message;
       }
     });

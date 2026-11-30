@@ -18,6 +18,20 @@ class CancelamentoCceResult {
   });
 }
 
+/// O servidor devolve duas listas (`cancelamentos` e `cartasCorrecao`); a tela mostra uma só, da mais nova
+/// para a mais antiga.
+List<dynamic> itensDoHistorico(Map<String, dynamic> resposta) {
+  List<dynamic> doTipo(String chave, String tipo) => [
+        for (final item in (resposta[chave] as List? ?? const [])) {...(item as Map<String, dynamic>), 'tipo': tipo},
+      ];
+  final itens = [...doTipo('cancelamentos', 'Cancelamento'), ...doTipo('cartasCorrecao', 'Carta de correção')];
+  if (itens.isEmpty) {
+    return resposta['data'] ?? resposta['conteudo'] ?? resposta['resultado'] ?? [];
+  }
+  itens.sort((a, b) => '${b['dataHora'] ?? ''}'.compareTo('${a['dataHora'] ?? ''}'));
+  return itens;
+}
+
 class CancelamentoCceCaller {
   static Future<CancelamentoCceResult> cancelar(String nfeId, {String? justificativa}) async {
     try {
@@ -90,7 +104,7 @@ class CancelamentoCceCaller {
         if (decoded is List) {
           list = decoded;
         } else if (decoded is Map<String, dynamic>) {
-          list = decoded['data'] ?? decoded['conteudo'] ?? decoded['resultado'] ?? [];
+          list = itensDoHistorico(decoded);
         }
         return CancelamentoCceResult(
           success: true,
