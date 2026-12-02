@@ -790,7 +790,7 @@ Future<TelaConfig> _loadTelaConfig() async {
     if (name == 'senha' || name.endsWith('_senha') || name == 'password') {
       return FieldType.password;
     }
-    if (name == 'email' || name.endsWith('_email')) return FieldType.email;
+    if (nomeIndicaEmail(type, name)) return FieldType.email;
     if (name == 'cpf' || name.endsWith('_cpf')) return FieldType.cpf;
     if (name == 'cnpj' || name.endsWith('_cnpj')) return FieldType.cnpj;
     if (name == 'cpfcnpj' || name == 'cpf_cnpj' || name == 'documento') {

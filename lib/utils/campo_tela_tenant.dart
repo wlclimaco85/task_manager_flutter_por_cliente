@@ -8,3 +8,8 @@ String? valorPadraoDoCampo(TelaField f, {SessaoTenant? sessao}) {
   final parceiro = (sessao ?? SessaoTenant.doLogin()).parceiro;
   return parceiro == null ? f.defaultValue : '$parceiro';
 }
+
+/// Nome terminado em `_email` so vira campo de e-mail se nao for flag (ex.: notifica_ged_email).
+bool nomeIndicaEmail(TelaFieldType tipo, String nome) =>
+    tipo != TelaFieldType.boolean &&
+    (nome == 'email' || nome.endsWith('_email'));
