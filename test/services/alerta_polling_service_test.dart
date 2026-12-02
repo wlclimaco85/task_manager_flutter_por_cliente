@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:task_manager_flutter/services/alerta_polling_service.dart';
 import 'package:task_manager_flutter/services/notificador_plataforma.dart';
@@ -6,9 +8,12 @@ class _NotificadorFake implements NotificadorPlataforma {
   var inicializado = false;
   final notificacoes = <({String titulo, String corpo})>[];
 
+  Completer<void>? resposta; // pedido de permissao ainda aberto
+
   @override
   Future<void> inicializar() async {
     inicializado = true;
+    await resposta?.future;
   }
 
   @override
@@ -62,6 +67,45 @@ void main() {
     expect(notificador.notificacoes, hasLength(1));
     expect(notificador.notificacoes.single.corpo,
         'Você tem 2 notificações pendentes.');
+  });
+
+  test('permissao sem resposta nao prende quem inicia; respondida, notifica',
+      () async {
+    final notificador = _NotificadorFake()..resposta = Completer<void>();
+    final service = AlertaPollingService.paraTeste(
+      notificador: notificador,
+      buscarNotificacoes: () async => [
+        {'id': 30, 'mensagem': 'Pendencia'},
+      ],
+    );
+
+    service.iniciarEmSegundoPlano();
+    service.iniciarEmSegundoPlano();
+    await pumpEventQueue();
+    expect(notificador.notificacoes, isEmpty);
+
+    notificador.resposta!.complete();
+    await pumpEventQueue();
+    service.parar();
+    expect(notificador.notificacoes, hasLength(1));
+  });
+
+  test('logout antes da resposta nao liga o polling', () async {
+    final notificador = _NotificadorFake()..resposta = Completer<void>();
+    var buscas = 0;
+    final service = AlertaPollingService.paraTeste(
+      notificador: notificador,
+      buscarNotificacoes: () async {
+        buscas++;
+        return [];
+      },
+    );
+
+    service.iniciarEmSegundoPlano();
+    service.parar();
+    notificador.resposta!.complete();
+    await pumpEventQueue();
+    expect(buscas, 0);
   });
 
   test('leituras seguintes notificam somente ids novos', () async {

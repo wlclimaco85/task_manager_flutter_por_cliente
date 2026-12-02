@@ -49,17 +49,34 @@ class AlertaPollingService {
   NotificadorPlataforma? _notificador;
 
   Timer? _timer;
+  bool _iniciando = false;
+  int _sessao = 0; // muda a cada parar()
   // null = ainda nao fez a leitura de baseline (evita notificar alertas que
   // ja existiam antes do polling comecar).
   Set<int>? _idsConhecidos;
   bool _executando = false;
 
   Future<void> iniciar() async {
-    if (_timer != null) return; // ja iniciado (ex.: hot restart de sessao)
-    _notificador ??= criarNotificadorPlataforma();
-    await _notificador!.inicializar();
-    _timer = Timer.periodic(_intervalo, (_) => _executarCiclo());
+    if (_timer != null || _iniciando) return; // ja iniciado ou iniciando
+    _iniciando = true;
+    final sessao = _sessao;
+    try {
+      _notificador ??= criarNotificadorPlataforma();
+      await _notificador!.inicializar();
+      if (sessao != _sessao) return; // houve logout enquanto esperava
+      _timer = Timer.periodic(_intervalo, (_) => _executarCiclo());
+    } finally {
+      if (sessao == _sessao) _iniciando = false;
+    }
     await _executarCiclo();
+  }
+
+  /// Para login e boot: o pedido de permissao do navegador pode ficar sem
+  /// resposta, entao a abertura da sessao nao espera por ele.
+  void iniciarEmSegundoPlano() {
+    unawaited(iniciar().catchError((Object e) {
+      L.w('[AlertaPolling] falha ao iniciar: $e');
+    }));
   }
 
   /// Dispara imediatamente uma notificacao nativa avulsa (ex: recebimento de chat em tempo real)
@@ -89,6 +106,8 @@ class AlertaPollingService {
   /// Chamado no logout -- sem isso, o timer continuaria rodando e
   /// notificando com o TenantContext de uma sessao ja encerrada.
   void parar() {
+    _sessao++;
+    _iniciando = false;
     _timer?.cancel();
     _timer = null;
     _idsConhecidos = null;
