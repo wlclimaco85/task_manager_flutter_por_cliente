@@ -69,9 +69,15 @@ class _GridFormDialogState extends State<GridFormDialog> {
     super.initState();
     L.d('[GridForm] initState');
     for (final c in widget.fieldConfigs.where((x) => x.isInForm)) {
-      final initial =
-          getNestedValue(widget.editingItem, c.fieldName)?.toString() ??
-              (c.defaultValue?.toString() ?? '');
+      var salvo = getNestedValue(widget.editingItem, c.fieldName);
+      // A tela usa snake_case e a API devolve camelCase: sem isto a flag abre no padrao e o salvar a sobrescreve.
+      if (salvo == null && c.fieldType == FieldType.boolean) {
+        salvo = getNestedValue(
+            widget.editingItem,
+            c.fieldName.replaceAllMapped(
+                RegExp(r'_([a-z0-9])'), (m) => m[1]!.toUpperCase()));
+      }
+      final initial = salvo?.toString() ?? (c.defaultValue?.toString() ?? '');
       _controllers[c.fieldName] = TextEditingController(text: initial);
     }
   }
