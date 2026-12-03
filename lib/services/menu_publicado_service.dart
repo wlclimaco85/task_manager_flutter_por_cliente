@@ -168,7 +168,7 @@ class MenuPublicadoService {
   }
 
   Future<List<RoleResumo>> roles() async {
-    final j = _json(await TenantContext.get('${ApiLinks.baseUrl}/api/role?tamanho=1000'), 'listar as roles');
+    final j = _json(await TenantContext.get('${ApiLinks.baseUrl}/api/role?tamanho=1000&ordenarPor=description'), 'listar as roles');
     return [
       for (final r in (j['data']?['dados'] ?? const []) as List)
         RoleResumo((r['id'] as num).toInt(), '${r['description'] ?? r['key']}')

@@ -692,6 +692,8 @@ class _BottomNavBarScreenState extends State<BottomNavBarScreen> {
     final perm = PermissionService().getPermission(menuItemId);
     if (perm != null) {
       final act = action.toLowerCase();
+      // Quem ve a tela faz tudo nela (decisao de 2026-12-03).
+      if (perm.podeVer) return true;
       if (act == 'insert' || act == 'create') return perm.podeInserir;
       if (act == 'update' || act == 'edit') return perm.podeEditar;
       if (act == 'delete' || act == 'remove') return perm.podeDeletar;

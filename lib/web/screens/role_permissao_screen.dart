@@ -1,3 +1,4 @@
+import 'package:task_manager_flutter/utils/role_rotulos.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
@@ -80,7 +81,7 @@ class _RolePermissaoScreenState extends State<RolePermissaoScreen> {
       );
 
       final resRoles = await http.get(
-        Uri.parse('${ApiLinks.baseUrl}/api/role?tamanho=1000'),
+        Uri.parse('${ApiLinks.baseUrl}/api/role?tamanho=1000&ordenarPor=description'),
         headers: {'Authorization': 'Bearer $token', 'X-Tenant-ID': tenantId},
       );
 
@@ -92,9 +93,7 @@ class _RolePermissaoScreenState extends State<RolePermissaoScreen> {
           _permissoes = ((permData['data']?['dados'] ?? []) as List)
               .map((j) => RolePermissao.fromJson(j))
               .toList();
-          _roles = ((rolesData['data']?['dados'] ?? []) as List)
-              .map((r) => {'id': r['id'], 'description': r['description']})
-              .toList();
+          _roles = rotularRoles((rolesData['data']?['dados'] ?? []) as List);
           if (_roles.isNotEmpty) _roleId = _roles.first['id'] as int?;
           _carregando = false;
         });
