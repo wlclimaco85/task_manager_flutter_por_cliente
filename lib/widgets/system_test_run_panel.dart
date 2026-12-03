@@ -55,6 +55,7 @@ class _SystemTestRunPanelState extends State<SystemTestRunPanel> {
     'TRIAL_REQUEST': 'Trial Request',
     'PONTO_REPP': 'Ponto REP-P (Portaria 671: AFD, AEJ, imutabilidade)',
     'ACESSOS': 'Acessos (painel do dono)',
+    'SERVICO_PRECO': 'Preços por serviço (créditos)',
     'TODOS': 'Tudo: fases 1 e 2',
   };
 
