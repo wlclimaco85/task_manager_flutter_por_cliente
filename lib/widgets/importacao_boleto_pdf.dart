@@ -519,19 +519,45 @@ class _BoletoConfirmacaoDialogState extends State<BoletoConfirmacaoDialog> {
   String get _documentoFornecedor =>
       (widget.preview.beneficiarioDocumento ?? '').replaceAll(RegExp(r'\D'), '');
 
-  bool get _podeCadastrarFornecedor =>
-      !widget.receber &&
-      _fornecedorId == null &&
-      (_documentoFornecedor.length == 11 ||
-          _documentoFornecedor.length == 14 ||
-          (widget.preview.fornecedorSugestaoNome ?? '').trim().isNotEmpty);
+  bool get _podeCadastrarFornecedor => !widget.receber && _fornecedorId == null;
+
+  bool get _leuDocumentoFornecedor =>
+      _documentoFornecedor.length == 11 || _documentoFornecedor.length == 14;
+
+  /// Leitura sem CNPJ: o usuario digita e a ReceitaWS preenche o resto para ele so confirmar.
+  Future<String?> _pedirDocumento() {
+    var texto = '';
+    return showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('CNPJ do fornecedor'),
+        content: TextField(
+          autofocus: true,
+          keyboardType: TextInputType.number,
+          decoration: const InputDecoration(hintText: '00.000.000/0000-00'),
+          onChanged: (v) => texto = v,
+          onSubmitted: (v) => Navigator.of(ctx).pop(v),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Cancelar')),
+          FilledButton(onPressed: () => Navigator.of(ctx).pop(texto), child: const Text('Buscar')),
+        ],
+      ),
+    );
+  }
 
   /// Cadastra o fornecedor (ReceitaWS pelo CNPJ do beneficiario; em guia de tributo, o orgao pelo nome sugerido).
   Future<void> _cadastrarFornecedor() async {
     if (_cadastrandoFornecedor) return;
+    var documento = _documentoFornecedor;
+    if (!_leuDocumentoFornecedor && (widget.preview.fornecedorSugestaoNome ?? '').trim().isEmpty) {
+      final digitado = await _pedirDocumento();
+      if (digitado == null || !mounted) return;
+      documento = digitado;
+    }
     setState(() => _cadastrandoFornecedor = true);
     try {
-      final novo = await cadastrarClientePorDocumento(context, _documentoFornecedor,
+      final novo = await cadastrarClientePorDocumento(context, documento,
           nomeInicial: widget.preview.fornecedorSugestaoNome ?? widget.preview.beneficiarioNome,
           titulo: 'Cadastrar fornecedor');
       if (novo != null && mounted) {
@@ -579,9 +605,11 @@ class _BoletoConfirmacaoDialogState extends State<BoletoConfirmacaoDialog> {
                 ? const SizedBox(
                     width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
                 : const Icon(Icons.add_business, size: 18),
-            label: Text(_documentoFornecedor.length == 11 || _documentoFornecedor.length == 14
+            label: Text(_leuDocumentoFornecedor
                 ? 'Cadastrar fornecedor ${formatarDocumento(_documentoFornecedor)} (ReceitaWS)'
-                : 'Cadastrar fornecedor ${widget.preview.fornecedorSugestaoNome}'),
+                : (widget.preview.fornecedorSugestaoNome ?? '').trim().isNotEmpty
+                    ? 'Cadastrar fornecedor ${widget.preview.fornecedorSugestaoNome}'
+                    : 'Cadastrar fornecedor (informar CNPJ)'),
           ),
         ),
       const SizedBox(height: 12),

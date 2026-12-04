@@ -108,6 +108,8 @@ void main() {
       (tester) async {
     final resultado = await abrir(tester, completo());
 
+    await tester.ensureVisible(find.text('Honorários'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Honorários'));
     await tester.pump();
     final checks =
@@ -285,6 +287,21 @@ void main() {
     await tester.tap(find.text('Confirmar e gerar conta'));
     await tester.pumpAndSettle();
     expect(resultado()!.containsKey('observacao'), isFalse);
+  });
+
+  testWidgets('leitura sem CNPJ do fornecedor: botao pede o CNPJ', (tester) async {
+    tester.view.physicalSize = const Size(900, 1600);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    await abrir(tester, completo());
+
+    await tester.tap(find.text('Cadastrar fornecedor (informar CNPJ)'));
+    await tester.pumpAndSettle();
+    expect(find.text('CNPJ do fornecedor'), findsOneWidget);
+
+    await tester.tap(find.text('Cancelar').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Cadastrar fornecedor (informar CNPJ)'), findsOneWidget);
   });
 
   testWidgets('cliente nao encontrado com CNPJ lido: oferece cadastrar pela ReceitaWS', (tester) async {
