@@ -49,7 +49,7 @@ void main() {
       expect(matrix.canActionInModulo(AppAction.view, 'ModuloFantasma'), isFalse);
     });
 
-    test('retorna false se módulo existe mas sem a ação', () {
+    test('quem vê a tela faz qualquer ação nela', () {
       final info = buildUserInfo(
         modulosContratados: ['Financeiro'],
         permissoes: [
@@ -64,8 +64,8 @@ void main() {
       );
       final matrix = SecurityMatrix.of(info);
 
-      // Tem VIEW em Financeiro mas testa INSERT
-      expect(matrix.canActionInModulo(AppAction.insert, 'Financeiro'), isFalse);
+      // Decisão de 2026-12-03: só VIEW já libera INSERT
+      expect(matrix.canActionInModulo(AppAction.insert, 'Financeiro'), isTrue);
     });
 
     test('retorna true se módulo existe e tem a ação', () {
@@ -148,7 +148,7 @@ void main() {
       expect(PermissaoHelper.canShow(AppAction.insert, 'Financeiro', matrix: matrix), isTrue);
     });
 
-    test('retorna false se não pode exibir', () {
+    test('com VER, exibe também a ação de excluir', () {
       final info = buildUserInfo(
         modulosContratados: ['Financeiro'],
         permissoes: [
@@ -163,18 +163,18 @@ void main() {
       );
       final matrix = SecurityMatrix.of(info);
 
-      expect(PermissaoHelper.canShow(AppAction.delete, 'Financeiro', matrix: matrix), isFalse);
+      expect(PermissaoHelper.canShow(AppAction.delete, 'Financeiro', matrix: matrix), isTrue);
     });
   });
 
   group('PermissaoHelper.isDisabled', () {
-    test('retorna true se desabilitado (não pode)', () {
+    test('retorna true se desabilitado (sem ver nem inserir)', () {
       final info = buildUserInfo(
         modulosContratados: ['Financeiro'],
         permissoes: [
           RolePermissaoItem(
             telaNome: 'contasPagar',
-            podeVer: true,
+            podeVer: false,
             podeInserir: false,
             podeEditar: false,
             podeDeletar: false,

@@ -51,8 +51,10 @@ class PermissionService {
   /// Compara o telaNome salvo na role com o esperado, sem diferenciar caixa e
   /// aceitando os aliases conhecidos (ex.: Produtos == produto).
   static bool _telaNomeCombina(String telaNomeRole, String telaNomeEsperado) {
-    final role = telaNomeRole.toLowerCase();
-    final esperado = telaNomeEsperado.toLowerCase();
+    // NfseSerie e nfse_serie são a mesma tela: o backend também ignora separadores ao gravar.
+    String normalizar(String s) => s.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
+    final role = normalizar(telaNomeRole);
+    final esperado = normalizar(telaNomeEsperado);
     if (role == esperado) return true;
     return _telaNomeAliases[esperado]?.contains(role) ?? false;
   }

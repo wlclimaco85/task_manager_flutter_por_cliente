@@ -332,7 +332,8 @@ class SecurityMatrix {
     if (rawPerms != null && rawPerms.isNotEmpty) {
       for (final p in rawPerms) {
         final actions = <AppAction>{};
-        if (p.podeVer)      actions.add(AppAction.view);
+        // Quem ve a tela faz tudo nela (decisao de 2026-12-03), como no backend.
+        if (p.podeVer)      actions.addAll(AppAction.values);
         if (p.podeInserir)  actions.add(AppAction.insert);
         if (p.podeEditar)   actions.add(AppAction.update);
         if (p.podeDeletar)  actions.add(AppAction.delete);
@@ -445,29 +446,17 @@ class SecurityMatrix {
     AppScreen.dpExportacaoFolha: ['dp_exportacao_folha', 'dpexportacaofolha'],
   };
 
-  /// Procura permissões de uma tela considerando nome direto, lowercase e aliases
+  /// O banco guarda o mesmo nome de tela em formatos diferentes (NfseSerie, nfse_serie).
+  static String _normalizar(String tela) => tela.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
+
+  /// Procura permissões de uma tela pelo nome e pelos aliases, somando as grafias encontradas.
   Set<AppAction>? _findPerms(AppScreen screen) {
-    if (_backendPerms.isEmpty) return null;
-    if (_backendPerms.containsKey(screen.name)) {
-      return _backendPerms[screen.name];
+    final nomes = {screen.name, ...?_screenAliases[screen]}.map(_normalizar).toSet();
+    Set<AppAction>? achadas;
+    for (final e in _backendPerms.entries) {
+      if (nomes.contains(_normalizar(e.key))) (achadas ??= <AppAction>{}).addAll(e.value);
     }
-    final lower = screen.name.toLowerCase();
-    if (_backendPerms.containsKey(lower)) {
-      return _backendPerms[lower];
-    }
-    final aliases = _screenAliases[screen];
-    if (aliases != null) {
-      for (final alias in aliases) {
-        if (_backendPerms.containsKey(alias)) {
-          return _backendPerms[alias];
-        }
-        final lowerAlias = alias.toLowerCase();
-        if (_backendPerms.containsKey(lowerAlias)) {
-          return _backendPerms[lowerAlias];
-        }
-      }
-    }
-    return null;
+    return achadas;
   }
 
   bool _can(AppScreen screen, AppAction action) {
@@ -547,10 +536,10 @@ class SecurityMatrix {
       }
       return fallbackViewable;
     }
-    final viewableLower = viewableTelaIds.map((t) => t.toLowerCase()).toSet();
+    final viewableLower = viewableTelaIds.map(_normalizar).toSet();
     final allowed = <String>{};
     for (final id in allKnownIds) {
-      if (viewableLower.contains(id.toLowerCase())) {
+      if (viewableLower.contains(_normalizar(id))) {
         allowed.add(id);
       }
     }
