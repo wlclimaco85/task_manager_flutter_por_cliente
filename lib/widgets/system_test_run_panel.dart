@@ -56,6 +56,7 @@ class _SystemTestRunPanelState extends State<SystemTestRunPanel> {
     'PONTO_REPP': 'Ponto REP-P (Portaria 671: AFD, AEJ, imutabilidade)',
     'ACESSOS': 'Acessos (painel do dono)',
     'DASHBOARD_FISCAL': 'Dashboard Fiscal',
+    'GESTAO_XML_SEFAZ': 'Gestão de XML: SEFAZ e GED',
     'SERVICO_PRECO': 'Preços por serviço (créditos)',
     'CREDITO': 'Carteira de créditos',
     'TODOS': 'Tudo: fases 1 e 2',
