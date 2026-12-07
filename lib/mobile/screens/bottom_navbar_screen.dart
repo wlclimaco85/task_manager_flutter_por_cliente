@@ -1,3 +1,4 @@
+import '../../widgets/dashboard_fiscal/dashboard_fiscal_screen.dart';
 import 'package:task_manager_flutter/services/permission_service.dart';
 import 'package:task_manager_flutter/utils/string_utils.dart';
 import '../../widgets/dp/dp_dashboard_screen.dart';
@@ -1604,19 +1605,7 @@ class _BottomNavBarScreenState extends State<BottomNavBarScreen> {
         );
         break;
       case "Dashboard Fiscal":
-        nav = Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (_) => const Scaffold(
-              appBar: UserBannerAppBar(
-                screenTitle: 'Dashboard Fiscal',
-                showFilterButton: false,
-                showBackButton: true,
-              ),
-              body: SafeArea(child: DashboardComercialMercadoriasScreen()),
-            ),
-          ),
-        );
+        nav = Navigator.push(context, MaterialPageRoute(builder: (_) => const DashboardFiscalScreen(cabecalhoMobile: true)));
         break;
       case "Dashboard DP":
         nav = Navigator.push(

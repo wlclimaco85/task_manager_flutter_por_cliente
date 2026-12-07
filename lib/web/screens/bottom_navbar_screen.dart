@@ -1,3 +1,4 @@
+import '../../widgets/dashboard_fiscal/dashboard_fiscal_screen.dart';
 import 'dart:async';
 import 'dart:typed_data';
 
@@ -599,7 +600,7 @@ class _WebBottomNavBarScreenState extends State<WebBottomNavBarScreen> {
       const DpDashboardScreen(), // 143: Dashboard DP
       const SizedBox.shrink(), // 144: reservado
       const DashboardComercialMercadoriasScreen(), // 145: Dashboard Comercial
-      const SizedBox.shrink(), // 146: Dashboard Fiscal (placeholder)
+      const DashboardFiscalScreen(), // 146: Dashboard Fiscal
       const SizedBox.shrink(), // 147: reservado
       const BoletoImportacaoLoteScreen(), // 148: Importação Boletos Lote
       const SolicitacaoAcessoAprovacaoScreen(), // 149: Solicitações de Acesso

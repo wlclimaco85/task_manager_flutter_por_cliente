@@ -3,14 +3,12 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
-import '../../models/auth_utility.dart';
 import '../../models/dashboard_comercial_mercadorias_model.dart';
 import '../../services/dashboard_comercial_caller.dart';
-import '../../services/empresa_caller.dart';
-import '../../utils/dropdown_helpers.dart';
 import '../../utils/grid_colors.dart';
 import '../../utils/tenant_context.dart';
 import '../../utils/utils.dart';
+import '../filtro_empresa_parceiro.dart';
 
 class DashboardComercialMercadoriasScreen extends StatefulWidget {
   final bool showAppBar;
@@ -34,8 +32,7 @@ class _DashboardComercialMercadoriasScreenState
   String? _error;
   DashboardComercialMercadoriasModel _dashboard =
       DashboardComercialMercadoriasModel.empty();
-  List<Map<String, dynamic>> _empresas = [];
-  List<Map<String, dynamic>> _parceiros = [];
+  String? _parceiroNome;
   int? _empresaId;
   int? _parceiroId;
   String _periodo = '90d';
@@ -52,26 +49,8 @@ class _DashboardComercialMercadoriasScreenState
       _error = null;
     });
     try {
-      _empresas = await EmpresaCaller.loadEmpresas();
-      _parceiros = await DropdownHelpers.parceiros();
       _empresaId = pegarEmpresaLogada() ?? TenantContext.empresaId;
-      _parceiroId = pegarParceiroLogada() ?? TenantContext.parceiroId;
-      if (_empresaId == null && _empresas.length == 1) {
-        _empresaId = _empresas.first['value'] as int?;
-      }
-      final empNome = AuthUtility.userInfo?.login?.empresa?.nome ??
-          AuthUtility.userInfo?.login?.empresa?.razaoSocial ??
-          'Empresa Atual';
-      if (_empresaId != null && !_empresas.any((e) => e['value'] == _empresaId)) {
-        _empresas.insert(0, {'value': _empresaId, 'label': empNome});
-      }
-      final parcNome = AuthUtility.userInfo?.login?.parceiro?.nome ??
-          AuthUtility.userInfo?.login?.parceiro?.razaoSocial ??
-          AuthUtility.userInfo?.login?.nome ??
-          'Parceiro Atual';
-      if (_parceiroId != null && !_parceiros.any((p) => p['value'] == _parceiroId)) {
-        _parceiros.insert(0, {'value': _parceiroId, 'label': parcNome});
-      }
+      _parceiroId ??= pegarParceiroLogada() ?? TenantContext.parceiroId;
       await _loadDashboard();
     } catch (_) {
       if (!mounted) return;
@@ -234,44 +213,18 @@ class _DashboardComercialMercadoriasScreenState
         runSpacing: 12,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          if (_empresas.isNotEmpty)
-            SizedBox(
-              width: wide ? 240 : double.infinity,
-              child: DropdownButtonFormField<int>(
-                value: _empresaId,
-                isExpanded: true,
-                decoration: _inputDecoration('Empresa'),
-                items: _empresas
-                    .map((e) => DropdownMenuItem<int>(
-                          value: e['value'] as int?,
-                          child: Text(
-                            e['label']?.toString() ?? '',
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ))
-                    .toList(),
-                onChanged: null,
-              ),
-            ),
-          if (_parceiros.isNotEmpty)
-            SizedBox(
-              width: wide ? 240 : double.infinity,
-              child: DropdownButtonFormField<int>(
-                value: _parceiroId,
-                isExpanded: true,
-                decoration: _inputDecoration('Parceiro'),
-                items: _parceiros
-                    .map((p) => DropdownMenuItem<int>(
-                          value: p['value'] as int?,
-                          child: Text(
-                            p['label']?.toString() ?? p['nome']?.toString() ?? '',
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ))
-                    .toList(),
-                onChanged: null,
-              ),
-            ),
+          FiltroEmpresaParceiro(
+            largura: wide ? 240 : double.infinity,
+            parceiroNome: _parceiroNome,
+            aoEscolherParceiro: (id, nome) {
+              setState(() {
+                _parceiroId = id;
+                _parceiroNome = nome;
+                _loading = true;
+              });
+              _loadDashboard();
+            },
+          ),
           SegmentedButton<String>(
             segments: const [
               ButtonSegment(value: '30d', label: Text('30 dias')),
