@@ -47,12 +47,11 @@ class DocumentoFiscalGrid extends StatefulWidget {
   final Color Function(String? status) corStatus;
   final String textoVazio;
 
-  /// true: os 3 pontinhos vem no inicio da linha (nao somem na rolagem horizontal) e listam
-  /// todas as acoes, apagando as que nao valem para o documento.
-  final bool menuNoInicio;
+  /// true: o menu da linha lista todas as acoes, apagando as que nao valem para o documento.
+  final bool menuCompleto;
 
   const DocumentoFiscalGrid({
-    this.menuNoInicio = false,
+    this.menuCompleto = false,
     super.key,
     required this.itens,
     required this.colunas,
@@ -68,6 +67,13 @@ class DocumentoFiscalGrid extends StatefulWidget {
 class _DocumentoFiscalGridState extends State<DocumentoFiscalGrid> {
   final Set<Object> _selecionados = {};
   bool _executando = false;
+  final _horizontal = ScrollController();
+
+  @override
+  void dispose() {
+    _horizontal.dispose();
+    super.dispose();
+  }
 
   Object _id(Map<String, dynamic> m) => m['id'] ?? m.hashCode;
 
@@ -144,11 +150,12 @@ class _DocumentoFiscalGridState extends State<DocumentoFiscalGrid> {
   }
 
   Widget _menuLinha(Map<String, dynamic> m) {
-    final doItem = widget.acoes.where((a) => widget.menuNoInicio || a.habilitada([m])).toList();
+    final doItem = widget.acoes.where((a) => widget.menuCompleto || a.habilitada([m])).toList();
     return PopupMenuButton<DocAcao>(
       enabled: doItem.isNotEmpty && !_executando,
       tooltip: 'Ações do documento',
-      icon: const Icon(Icons.more_vert),
+      padding: EdgeInsets.zero,
+      icon: const Icon(Icons.more_vert, size: 18),
       onSelected: (a) => _rodar(a, [m]),
       itemBuilder: (_) => [
         for (final a in doItem)
@@ -251,71 +258,93 @@ class _DocumentoFiscalGridState extends State<DocumentoFiscalGrid> {
         },
       );
 
+  /// Mesmo visual da grid padrao do sistema: cabecalho, linhas baixas, menu no fim e rolagem horizontal visivel.
+  static const _larguraSituacao = 170.0;
+  static const _larguraFixa = 48 + _larguraSituacao + 56;
+
   Widget _tabela() {
-    final larguraTotal =
-        widget.colunas.fold<double>(0, (a, c) => a + c.largura) + 48 + 110 + 56;
+    final somaColunas = widget.colunas.fold<double>(0, (a, c) => a + c.largura);
     return LayoutBuilder(builder: (context, box) {
-      final largura = larguraTotal < box.maxWidth ? box.maxWidth : larguraTotal;
-      return SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: SizedBox(
-          width: largura,
-          child: Column(children: [
-            _cabecalho(),
-            const Divider(height: 1),
-            Expanded(
-              child: ListView.separated(
-                itemCount: widget.itens.length,
-                separatorBuilder: (_, __) => const Divider(height: 1),
-                itemBuilder: (_, i) => _linha(widget.itens[i]),
-              ),
+      final disponivel = box.maxWidth - 2; // borda
+      // Sobrando espaco as colunas crescem juntas; faltando, a tabela rola para o lado.
+      final fator = somaColunas + _larguraFixa < disponivel ? (disponivel - _larguraFixa) / somaColunas : 1.0;
+      return Container(
+        decoration: BoxDecoration(border: Border.all(color: GridColors.divider)),
+        child: Scrollbar(
+          controller: _horizontal,
+          thumbVisibility: true,
+          trackVisibility: true,
+          notificationPredicate: (n) => n.metrics.axis == Axis.horizontal,
+          child: SingleChildScrollView(
+            controller: _horizontal,
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.only(bottom: 14),
+            child: SizedBox(
+              width: somaColunas * fator + _larguraFixa,
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                _cabecalho(fator),
+                const Divider(height: 1),
+                Flexible(
+                  fit: FlexFit.tight,
+                  child: ListView.separated(
+                    itemCount: widget.itens.length,
+                    separatorBuilder: (_, __) => const Divider(height: 1),
+                    itemBuilder: (_, i) => _linha(widget.itens[i], fator),
+                  ),
+                ),
+              ]),
             ),
-          ]),
+          ),
         ),
       );
     });
   }
 
-  Widget _cabecalho() => Container(
-        color: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: .5),
-        height: 40,
+  static const _estiloCabecalho =
+      TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: GridColors.textSecondary);
+
+  Widget _cabecalho(double fator) => Container(
+        color: GridColors.gridHeader,
+        height: 32,
         child: Row(children: [
           const SizedBox(width: 48),
-          if (widget.menuNoInicio) const SizedBox(width: 56),
           for (final c in widget.colunas)
-            SizedBox(
-              width: c.largura,
-              child: Text(c.titulo, style: const TextStyle(fontWeight: FontWeight.w700)),
-            ),
-          const SizedBox(width: 110, child: Text('Situação', style: TextStyle(fontWeight: FontWeight.w700))),
-          if (!widget.menuNoInicio) const SizedBox(width: 56),
+            SizedBox(width: c.largura * fator, child: Text(c.titulo, style: _estiloCabecalho)),
+          const SizedBox(width: _larguraSituacao, child: Text('Situação', style: _estiloCabecalho)),
+          const SizedBox(width: 56),
         ]),
       );
 
-  Widget _linha(Map<String, dynamic> m) {
+  Widget _linha(Map<String, dynamic> m, double fator) {
     final sel = _selecionados.contains(_id(m));
     return Container(
       color: sel ? Theme.of(context).colorScheme.primaryContainer.withValues(alpha: .35) : null,
-      constraints: const BoxConstraints(minHeight: 48),
+      height: 36,
       child: Row(children: [
         SizedBox(
             width: 48,
-            child: Checkbox(value: sel, onChanged: (v) => _alternar(m, v))),
-        if (widget.menuNoInicio) SizedBox(width: 56, child: _menuLinha(m)),
+            child: Checkbox(
+                value: sel,
+                visualDensity: VisualDensity.compact,
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                onChanged: (v) => _alternar(m, v))),
         for (final c in widget.colunas)
           SizedBox(
-            width: c.largura,
+            width: c.largura * fator,
             child: Padding(
               padding: const EdgeInsets.only(right: 8),
               child: Text(
                 c.valor(m),
+                maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: c.compacta ? 11 : 13),
+                style: TextStyle(fontSize: c.compacta ? 11 : 12, color: GridColors.textSecondary),
               ),
             ),
           ),
-        SizedBox(width: 110, child: Align(alignment: Alignment.centerLeft, child: _chipStatus(m['status']?.toString()))),
-        if (!widget.menuNoInicio) SizedBox(width: 56, child: _menuLinha(m)),
+        SizedBox(
+            width: _larguraSituacao,
+            child: Align(alignment: Alignment.centerLeft, child: _chipStatus(m['status']?.toString()))),
+        SizedBox(width: 56, height: 36, child: _menuLinha(m)),
       ]),
     );
   }
