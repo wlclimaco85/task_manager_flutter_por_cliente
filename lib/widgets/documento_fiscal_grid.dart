@@ -47,7 +47,12 @@ class DocumentoFiscalGrid extends StatefulWidget {
   final Color Function(String? status) corStatus;
   final String textoVazio;
 
+  /// true: os 3 pontinhos vem no inicio da linha (nao somem na rolagem horizontal) e listam
+  /// todas as acoes, apagando as que nao valem para o documento.
+  final bool menuNoInicio;
+
   const DocumentoFiscalGrid({
+    this.menuNoInicio = false,
     super.key,
     required this.itens,
     required this.colunas,
@@ -139,7 +144,7 @@ class _DocumentoFiscalGridState extends State<DocumentoFiscalGrid> {
   }
 
   Widget _menuLinha(Map<String, dynamic> m) {
-    final doItem = widget.acoes.where((a) => a.habilitada([m])).toList();
+    final doItem = widget.acoes.where((a) => widget.menuNoInicio || a.habilitada([m])).toList();
     return PopupMenuButton<DocAcao>(
       enabled: doItem.isNotEmpty && !_executando,
       tooltip: 'Ações do documento',
@@ -148,6 +153,7 @@ class _DocumentoFiscalGridState extends State<DocumentoFiscalGrid> {
       itemBuilder: (_) => [
         for (final a in doItem)
           PopupMenuItem(
+            enabled: a.habilitada([m]),
             value: a,
             child: Row(children: [
               Icon(a.icone, size: 18, color: a.destrutiva ? Colors.red.shade700 : null),
@@ -275,13 +281,14 @@ class _DocumentoFiscalGridState extends State<DocumentoFiscalGrid> {
         height: 40,
         child: Row(children: [
           const SizedBox(width: 48),
+          if (widget.menuNoInicio) const SizedBox(width: 56),
           for (final c in widget.colunas)
             SizedBox(
               width: c.largura,
               child: Text(c.titulo, style: const TextStyle(fontWeight: FontWeight.w700)),
             ),
           const SizedBox(width: 110, child: Text('Situação', style: TextStyle(fontWeight: FontWeight.w700))),
-          const SizedBox(width: 56),
+          if (!widget.menuNoInicio) const SizedBox(width: 56),
         ]),
       );
 
@@ -294,6 +301,7 @@ class _DocumentoFiscalGridState extends State<DocumentoFiscalGrid> {
         SizedBox(
             width: 48,
             child: Checkbox(value: sel, onChanged: (v) => _alternar(m, v))),
+        if (widget.menuNoInicio) SizedBox(width: 56, child: _menuLinha(m)),
         for (final c in widget.colunas)
           SizedBox(
             width: c.largura,
@@ -307,7 +315,7 @@ class _DocumentoFiscalGridState extends State<DocumentoFiscalGrid> {
             ),
           ),
         SizedBox(width: 110, child: Align(alignment: Alignment.centerLeft, child: _chipStatus(m['status']?.toString()))),
-        SizedBox(width: 56, child: _menuLinha(m)),
+        if (!widget.menuNoInicio) SizedBox(width: 56, child: _menuLinha(m)),
       ]),
     );
   }
