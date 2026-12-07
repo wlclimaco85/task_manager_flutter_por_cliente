@@ -20,23 +20,29 @@ class FiltroEmpresaParceiro extends StatelessWidget {
   /// Substituível em teste.
   final BuscaPaginada? buscar;
 
+  /// Telas que só mostram o recorte, sem deixar escolher o parceiro.
+  final bool bloqueado;
+
   const FiltroEmpresaParceiro({
     super.key,
     required this.parceiroNome,
     required this.aoEscolherParceiro,
     this.largura = 320,
     this.buscar,
+    this.bloqueado = false,
   });
 
   @override
   Widget build(BuildContext context) {
     final login = AuthUtility.userInfo?.login ?? AuthUtility.userInfo?.data?.login;
-    final fixo = TenantContext.parceiroId != null;
+    final fixo = bloqueado || TenantContext.parceiroId != null;
     return Wrap(spacing: 12, runSpacing: 8, children: [
       _campo('Empresa', login?.empresa?.nome ?? 'Empresa do login', null),
       _campo(
         'Parceiro',
-        fixo ? (login?.parceiro?.nome ?? 'Parceiro do login') : (parceiroNome ?? 'Todos os parceiros'),
+        TenantContext.parceiroId != null
+            ? (login?.parceiro?.nome ?? 'Parceiro do login')
+            : (parceiroNome ?? 'Todos os parceiros'),
         fixo ? null : () => _escolher(context),
         limpar: !fixo && parceiroNome != null ? () => aoEscolherParceiro(null, null) : null,
       ),

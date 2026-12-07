@@ -32,7 +32,6 @@ class _DashboardComercialMercadoriasScreenState
   String? _error;
   DashboardComercialMercadoriasModel _dashboard =
       DashboardComercialMercadoriasModel.empty();
-  String? _parceiroNome;
   int? _empresaId;
   int? _parceiroId;
   String _periodo = '90d';
@@ -50,7 +49,7 @@ class _DashboardComercialMercadoriasScreenState
     });
     try {
       _empresaId = pegarEmpresaLogada() ?? TenantContext.empresaId;
-      _parceiroId ??= pegarParceiroLogada() ?? TenantContext.parceiroId;
+      _parceiroId = pegarParceiroLogada() ?? TenantContext.parceiroId;
       await _loadDashboard();
     } catch (_) {
       if (!mounted) return;
@@ -215,15 +214,9 @@ class _DashboardComercialMercadoriasScreenState
         children: [
           FiltroEmpresaParceiro(
             largura: wide ? 240 : double.infinity,
-            parceiroNome: _parceiroNome,
-            aoEscolherParceiro: (id, nome) {
-              setState(() {
-                _parceiroId = id;
-                _parceiroNome = nome;
-                _loading = true;
-              });
-              _loadDashboard();
-            },
+            parceiroNome: null,
+            bloqueado: true,
+            aoEscolherParceiro: (_, __) {},
           ),
           SegmentedButton<String>(
             segments: const [
