@@ -119,7 +119,7 @@ class _DashboardFiscalScreenState extends State<DashboardFiscalScreen> {
           : AppBar(
               title: const Text('Dashboard Fiscal'),
               backgroundColor: GridColors.primary,
-              foregroundColor: GridColors.textPrimary,
+              foregroundColor: Colors.white,
               actions: [atualizar],
             ),
       body: LayoutBuilder(builder: (context, limites) {
