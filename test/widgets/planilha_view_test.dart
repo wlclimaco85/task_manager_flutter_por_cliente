@@ -53,7 +53,8 @@ void main() {
     await t.tap(find.text('Salvar'));
     await t.pumpAndSettle();
     expect(s.salvo!.celulas, {'A1': '40', 'B1': '=A1+2'});
-    expect(find.text('Dados do sistema'), findsNothing);
+    // Nao-MASTER tambem ve: consulta sem SQL, filtrada pelo acesso as telas.
+    expect(find.text('Dados do sistema'), findsOneWidget);
   });
 
   testWidgets('dados do sistema: monta o SELECT e usa os rotulos do dicionario', (t) async {
