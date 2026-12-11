@@ -17,6 +17,7 @@ import '../utils/planilha_estilo.dart';
 import '../utils/planilha_formula.dart';
 import '../utils/planilha_gravar_tabela.dart';
 import '../utils/planilha_mover_coluna.dart';
+import '../utils/planilha_ordenar.dart';
 import '../utils/planilha_tenant.dart';
 import '../utils/planilha_tipos.dart';
 import '../utils/tenant_context.dart';
@@ -937,6 +938,63 @@ class _PlanilhaViewState extends State<PlanilhaView> {
     });
   }
 
+  /// Filtro so de tela (coluna -> texto contido); nao altera nem salva dados. A linha 1 (titulos) nunca some.
+  Map<int, String> _filtros = {};
+
+  bool _linhaOculta(int l) => _filtros.isNotEmpty && l > 0 && !linhaPassaNosFiltros(l, _filtros, _calculo.exibir);
+
+  /// Ordena as linhas de dados pela coluna selecionada (a linha 1 e' o titulo; linhas com formula nao se movem).
+  void _ordenar(bool crescente) {
+    if (!_podeEditar || _ocupado) return;
+    if (_previa.isNotEmpty) {
+      _avisar('Os dados vêm da fonte de dados: ordene pelo SELECT da fonte. A ordenação vale para dados digitados.', erro: true);
+      return;
+    }
+    _historico();
+    final r = ordenarLinhas(_celulas, _estilos, _coluna, crescente);
+    setState(() {
+      _celulas = r.celulas;
+      _estilos = r.estilos;
+      _calculo = _calcular();
+      _editandoRef = null;
+      _alterada = true;
+      _sincronizar();
+    });
+  }
+
+  Future<void> _filtrar() async {
+    var digitado = _filtros[_coluna] ?? '';
+    final letra = nomeColuna(_coluna);
+    final acao = await showDialog<String>(
+        context: context,
+        builder: (c) => AlertDialog(
+              title: Text('Filtrar coluna $letra'),
+              content: TextFormField(
+                key: const Key('filtro-texto'),
+                initialValue: digitado,
+                onChanged: (v) => digitado = v,
+                autofocus: true,
+                decoration: const InputDecoration(labelText: 'Mostrar linhas que contêm'),
+                onFieldSubmitted: (_) => Navigator.pop(c, 'aplicar'),
+              ),
+              actions: [
+                if (_filtros.isNotEmpty) TextButton(onPressed: () => Navigator.pop(c, 'limpar'), child: const Text('Limpar filtros')),
+                TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cancelar')),
+                FilledButton(onPressed: () => Navigator.pop(c, 'aplicar'), child: const Text('Filtrar')),
+              ],
+            ));
+    final valor = digitado.trim();
+    if (acao == null || !mounted) return;
+    setState(() {
+      if (acao == 'limpar') {
+        _filtros = {};
+      } else {
+        _filtros = {..._filtros};
+        valor.isEmpty ? _filtros.remove(_coluna) : _filtros[_coluna] = valor;
+      }
+    });
+  }
+
   /// Esconde (ou mostra) colunas: so a tela muda, os dados e as formulas continuam iguais.
   void _ocultarColunas(Set<int> colunas, bool ocultar) {
     if (!_podeEditar || colunas.isEmpty) return;
@@ -1663,6 +1721,25 @@ class _PlanilhaViewState extends State<PlanilhaView> {
             ],
           ),
           IconButton(
+            key: const Key('ordenar-az'),
+            tooltip: 'Ordenar A-Z (coluna selecionada)',
+            icon: Icon(Icons.arrow_upward, size: 20, color: _tintaSuave),
+            onPressed: _podeEditar && !_ocupado ? () => _ordenar(true) : null,
+          ),
+          IconButton(
+            key: const Key('ordenar-za'),
+            tooltip: 'Ordenar Z-A (coluna selecionada)',
+            icon: Icon(Icons.arrow_downward, size: 20, color: _tintaSuave),
+            onPressed: _podeEditar && !_ocupado ? () => _ordenar(false) : null,
+          ),
+          IconButton(
+            key: const Key('filtrar-coluna'),
+            tooltip: _filtros.isEmpty ? 'Filtrar' : 'Filtrar (${_filtros.length} ativo(s))',
+            icon: Icon(_filtros.isEmpty ? Icons.filter_alt_outlined : Icons.filter_alt,
+                size: 20, color: _filtros.isEmpty ? _tintaSuave : GridColors.primary),
+            onPressed: _filtrar,
+          ),
+          IconButton(
             key: const Key('ocultar-coluna'),
             tooltip: 'Ocultar coluna',
             icon: Icon(Icons.visibility_off_outlined, size: 20, color: _tintaSuave),
@@ -1974,7 +2051,9 @@ class _PlanilhaViewState extends State<PlanilhaView> {
                 child: ListView.builder(
                 controller: _rolagemV,
                 itemCount: linhas,
-                itemBuilder: (_, l) => SizedBox(
+                itemBuilder: (_, l) => _linhaOculta(l)
+                    ? const SizedBox.shrink()
+                    : SizedBox(
                   height: altura(l),
                   child: Row(children: [
                   GestureDetector(

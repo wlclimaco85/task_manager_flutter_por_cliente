@@ -118,4 +118,36 @@ void main() {
     expect(ColunaPlanilha.fromJson(c.toJson()).oculta, isTrue);
     expect(const ColunaPlanilha('texto').toJson().containsKey('oculta'), isFalse);
   });
+
+  testWidgets('ordenar Z-A reordena as linhas e filtrar esconde as que nao contem o texto', (t) async {
+    final s = _Planilhas();
+    await montar(t, s);
+    await t.tap(find.byKey(const ValueKey('A2')));
+    await t.pump();
+    await t.enterText(find.byKey(const ValueKey('editor-A2')), 'Ana');
+    await t.tap(find.byKey(const ValueKey('A3')));
+    await t.pump();
+    await t.enterText(find.byKey(const ValueKey('editor-A3')), 'Zeca');
+    await t.pump();
+    await t.tap(find.byKey(const ValueKey('A1')));
+    await t.pump();
+
+    await t.tap(find.byKey(const Key('ordenar-za')));
+    await t.pumpAndSettle();
+    expect(t.getTopLeft(find.text('Zeca')).dy, lessThan(t.getTopLeft(find.text('Ana')).dy));
+
+    await t.tap(find.byKey(const Key('filtrar-coluna')));
+    await t.pumpAndSettle();
+    await t.enterText(find.byKey(const Key('filtro-texto')), 'zec');
+    await t.tap(find.text('Filtrar').last);
+    await t.pumpAndSettle();
+    expect(find.text('Zeca'), findsOneWidget);
+    expect(find.text('Ana'), findsNothing);
+
+    await t.tap(find.byKey(const Key('filtrar-coluna')));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Limpar filtros'));
+    await t.pumpAndSettle();
+    expect(find.text('Ana'), findsOneWidget);
+  });
 }
