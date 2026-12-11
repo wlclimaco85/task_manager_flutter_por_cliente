@@ -84,3 +84,23 @@ ResultadoMoverColuna moverColuna(
 
   return ResultadoMoverColuna(novasCelulas, novosEstilos, novasColunas, novasFontes);
 }
+
+final _listaDoSelect = RegExp(r'^(\s*select\s+)(.+?)(\s+from\s.*)$', caseSensitive: false, dotAll: true);
+
+/// Colunas de um SELECT simples (so nomes separados por virgula); null quando nao da' para separar com seguranca.
+List<String>? colunasDoSelect(String sql) {
+  final m = _listaDoSelect.firstMatch(sql);
+  if (m == null) return null;
+  final itens = m[2]!.split(',').map((c) => c.trim()).toList();
+  final simples = RegExp(r'^[A-Za-z_][\w.]*(\s+(as\s+)?[A-Za-z_]\w*)?$', caseSensitive: false);
+  return itens.every(simples.hasMatch) && !itens.any((c) => c.toLowerCase() == 'distinct') ? itens : null;
+}
+
+/// O SELECT com a coluna [de] (0-based na lista) na posicao [para]; null se a lista nao for simples.
+String? reordenarSelect(String sql, int de, int para) {
+  final itens = colunasDoSelect(sql);
+  if (itens == null || de < 0 || para < 0 || de >= itens.length || para >= itens.length) return null;
+  final m = _listaDoSelect.firstMatch(sql)!;
+  itens.insert(para, itens.removeAt(de));
+  return '${m[1]}${itens.join(', ')}${m[3]}';
+}

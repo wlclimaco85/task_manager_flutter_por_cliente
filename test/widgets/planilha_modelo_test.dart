@@ -93,4 +93,40 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Cafe 2'), findsWidgets);
   });
+
+  testWidgets('construtor: fonte de tabela leva o tipo lista do dicionario para a coluna', (t) async {
+    final menu = _Menu();
+    await montar(t,
+        PlanilhaView(servico: _ComTipos(), menu: menu, podeConsultar: true, edicaoModelo: const ModeloPlanilha(titulo: 'Precos')));
+    await t.tap(find.text('Fonte de dados'));
+    await t.pumpAndSettle();
+    await t.tap(find.byType(DropdownMenu<String>));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Produtos (produto)').last);
+    await t.pumpAndSettle();
+    await t.tap(find.text('Consultar'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Inserir na célula'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Salvar modelo'));
+    await t.pumpAndSettle();
+
+    expect(menu.salvo!.colunas['B']?.tipo, 'lista');
+    expect(menu.salvo!.colunas['B']?.opcoes, ['Ativo', 'Inativo']);
+    expect(menu.salvo!.colunas.containsKey('A'), isFalse);
+  });
+}
+
+class _ComTipos extends _Planilhas {
+  @override
+  Future<Map<String, String>> campos(String tabela) async => const {'nome': 'Nome', 'situacao': 'Situação'};
+
+  @override
+  Map<String, TipoDaFonte> tiposDe(String tabela) =>
+      const {'situacao': TipoDaFonte(ColunaPlanilha('lista', opcoes: ['Ativo', 'Inativo']), {'A': 'Ativo'})};
+
+  @override
+  Future<ConsultaPlanilha> consultar(String sql) async => const ConsultaPlanilha(['nome', 'situacao'], [
+        ['Cafe', 'A']
+      ], false);
 }

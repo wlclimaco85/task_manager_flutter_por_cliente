@@ -98,4 +98,24 @@ void main() {
     expect(find.text('valor meu'), findsOneWidget);
     expect(find.textContaining('já tem dados'), findsOneWidget);
   });
+
+  testWidgets('ocultar coluna esconde e o toque na faixa mostra de novo', (t) async {
+    final s = _Planilhas();
+    await montar(t, s);
+    await t.tap(find.byKey(const ValueKey('A2')));
+    await t.pump();
+    await t.tap(find.byKey(const Key('ocultar-coluna')));
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('mostrar-A')), findsOneWidget);
+    expect(find.byKey(const ValueKey('mover-A')), findsNothing);
+    await t.tap(find.byKey(const ValueKey('mostrar-A')));
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('mover-A')), findsOneWidget);
+  });
+
+  test('coluna oculta vai e volta no json', () {
+    const c = ColunaPlanilha('numero', oculta: true);
+    expect(ColunaPlanilha.fromJson(c.toJson()).oculta, isTrue);
+    expect(const ColunaPlanilha('texto').toJson().containsKey('oculta'), isFalse);
+  });
 }

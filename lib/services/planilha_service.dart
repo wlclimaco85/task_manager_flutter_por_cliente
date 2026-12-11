@@ -26,13 +26,20 @@ class ColunaPlanilha {
   final String? endpoint;
   final String? campoRotulo;
 
-  const ColunaPlanilha(this.tipo, {this.opcoes = const [], this.endpoint, this.campoRotulo});
+  /// Escondida na tela (os dados continuam na planilha).
+  final bool oculta;
+
+  const ColunaPlanilha(this.tipo, {this.opcoes = const [], this.endpoint, this.campoRotulo, this.oculta = false});
+
+  ColunaPlanilha comOculta(bool valor) =>
+      ColunaPlanilha(tipo, opcoes: opcoes, endpoint: endpoint, campoRotulo: campoRotulo, oculta: valor);
 
   factory ColunaPlanilha.fromJson(Map<String, dynamic> j) => ColunaPlanilha(
         '${j['tipo']}',
         opcoes: [for (final o in (j['opcoes'] as List?) ?? const []) '$o'],
         endpoint: j['endpoint']?.toString(),
         campoRotulo: j['campoRotulo']?.toString(),
+        oculta: j['oculta'] == true,
       );
 
   Map<String, dynamic> toJson() => {
@@ -40,6 +47,7 @@ class ColunaPlanilha {
         if (opcoes.isNotEmpty) 'opcoes': opcoes,
         if (endpoint != null) 'endpoint': endpoint,
         if (campoRotulo != null) 'campoRotulo': campoRotulo,
+        if (oculta) 'oculta': true,
       };
 }
 

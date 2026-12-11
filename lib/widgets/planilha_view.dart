@@ -33,7 +33,8 @@ class _Instantanea {
   final Map<String, String> celulas;
   final Map<String, EstiloCelula> estilos;
   final Map<String, ColunaPlanilha> colunas;
-  const _Instantanea(this.celulas, this.estilos, this.colunas);
+  final List<FonteModelo> fontes;
+  const _Instantanea(this.celulas, this.estilos, this.colunas, this.fontes);
 }
 
 class PlanilhaView extends StatefulWidget {
@@ -66,7 +67,10 @@ class _PlanilhaViewState extends State<PlanilhaView> {
   final ScrollController _rolagemV = ScrollController();
   static const double _larguraIndice = 52;
 
-  double _largura(int c) => _larguraPorColuna[c] ?? _larguraColuna;
+  double _largura(int c) => _oculta(c) ? _larguraOculta : _larguraPorColuna[c] ?? _larguraColuna;
+
+  static const double _larguraOculta = 6;
+  bool _oculta(int c) => _colunas[nomeColuna(c)]?.oculta == true;
 
   late final PlanilhaService _svc = widget.servico ?? PlanilhaService();
   late final AcaoJavaService _acoesSvc = widget.acoes ?? AcaoJavaService();
@@ -395,6 +399,7 @@ class _PlanilhaViewState extends State<PlanilhaView> {
     if (r == null || sql == null) return;
     await _gravarFonte(
         FonteModelo(celula: r.celula ?? _selecionada, sql: sql, rotulos: r.rotulos, somas: r.somas));
+    _aplicarTiposDaFonte(r, r.celula ?? _selecionada);
   }
 
   Map<String, String> get _titulosDasColunas => {
@@ -429,10 +434,12 @@ class _PlanilhaViewState extends State<PlanilhaView> {
             rotulos: {...antiga.rotulos, ...r.rotulos},
             somas: r.somas),
         antiga: antiga);
+    _aplicarTiposDaFonte(r, r.celula ?? antiga.celula);
   }
 
   /// Uma fonte por celula. Ao editar, mantem a posicao na lista: um campo pode depender da fonte anterior.
   Future<void> _gravarFonte(FonteModelo nova, {FonteModelo? antiga}) async {
+    _historico();
     setState(() {
       final posicaoAntiga = antiga == null ? -1 : _fontes.indexOf(antiga);
       _fontes.removeWhere((f) => f == antiga || f.celula == nova.celula);
@@ -442,6 +449,19 @@ class _PlanilhaViewState extends State<PlanilhaView> {
     final feito = antiga == null ? 'adicionada' : 'alterada';
     _avisar('Fonte $feito na célula ${nova.celula}. Os dados abaixo são uma prévia: não ficam salvos no modelo.');
     await _executar('carregar a prévia dos dados', _carregarPrevias);
+  }
+
+  /// Tipos do Dicionario (lista, pesquisa, data...) nas colunas da fonte; so quando os titulos estao na linha 1,
+  /// porque o tipo vale para a coluna inteira.
+  void _aplicarTiposDaFonte(ConsultaPlanilha r, String celula) {
+    final ini = posicao(celula);
+    if (ini == null || ini.$1 != 0 || r.tipos.isEmpty) return;
+    setState(() {
+      for (final t in r.tipos.entries) {
+        _colunas[nomeColuna(ini.$2 + t.key)] = t.value;
+      }
+      _alterada = true;
+    });
   }
 
   Future<void> _verFontes() => showDialog<void>(
@@ -478,6 +498,7 @@ class _PlanilhaViewState extends State<PlanilhaView> {
                                 tooltip: 'Remover fonte',
                                 icon: const Icon(Icons.delete_outline),
                                 onPressed: () {
+                                  _historico();
                                   setState(() {
                                     _fontes.remove(f);
                                     _alterada = true;
@@ -653,7 +674,7 @@ class _PlanilhaViewState extends State<PlanilhaView> {
 
   /// Guarda o estado atual antes de uma mudanca. Mudanca nova apaga o que era "refazer".
   void _historico() {
-    _pilhaDesfazer.add(_Instantanea(Map.of(_celulas), Map.of(_estilos), Map.of(_colunas)));
+    _pilhaDesfazer.add(_Instantanea(Map.of(_celulas), Map.of(_estilos), Map.of(_colunas), List.of(_fontes)));
     if (_pilhaDesfazer.length > _limiteHistorico) _pilhaDesfazer.removeAt(0);
     _pilhaRefazer.clear();
   }
@@ -663,22 +684,28 @@ class _PlanilhaViewState extends State<PlanilhaView> {
       _celulas = Map.of(s.celulas);
       _estilos = Map.of(s.estilos);
       _colunas = Map.of(s.colunas);
-      _calculo = PlanilhaCalculo(_celulas);
+      final mudouFonte = _fontes.length != s.fontes.length || [for (var i = 0; i < _fontes.length; i++) !identical(_fontes[i], s.fontes[i])].contains(true);
+      _fontes
+        ..clear()
+        ..addAll(s.fontes);
+      if (mudouFonte) _previa = {};
+      _calculo = _calcular();
       _editandoRef = null;
       _alterada = true;
       _sincronizar();
     });
+    if (_fontes.isNotEmpty && _podeConsultar && _previa.isEmpty) _executar('carregar a prévia dos dados', _carregarPrevias);
   }
 
   void _desfazerAcao() {
     if (_pilhaDesfazer.isEmpty) return;
-    _pilhaRefazer.add(_Instantanea(Map.of(_celulas), Map.of(_estilos), Map.of(_colunas)));
+    _pilhaRefazer.add(_Instantanea(Map.of(_celulas), Map.of(_estilos), Map.of(_colunas), List.of(_fontes)));
     _restaurar(_pilhaDesfazer.removeLast());
   }
 
   void _refazerAcao() {
     if (_pilhaRefazer.isEmpty) return;
-    _pilhaDesfazer.add(_Instantanea(Map.of(_celulas), Map.of(_estilos), Map.of(_colunas)));
+    _pilhaDesfazer.add(_Instantanea(Map.of(_celulas), Map.of(_estilos), Map.of(_colunas), List.of(_fontes)));
     _restaurar(_pilhaRefazer.removeLast());
   }
 
@@ -689,21 +716,63 @@ class _PlanilhaViewState extends State<PlanilhaView> {
       _avisar('Colunas de empresa/parceiro não podem ser movidas.', erro: true);
       return;
     }
+    // fonte de dados: a ordem das colunas vem do SELECT, entao mover dentro dela reordena o SELECT
+    final fontes = List.of(_fontes);
+    final celulaFixa = <int, String>{};
+    for (var i = 0; i < fontes.length; i++) {
+      final f = fontes[i];
+      final ini = posicao(f.celula);
+      if (f.porLinha || ini == null) continue;
+      var n = colunasDoSelect(f.sql)?.length ?? 0;
+      if (n == 0) {
+        // SELECT complexo: a largura vem da linha de titulos da previa
+        while (_previa.containsKey(endereco(ini.$1, ini.$2 + n))) {
+          n++;
+        }
+      }
+      bool dentro(int c) => c >= ini.$2 && c < ini.$2 + n;
+      if (!dentro(de) && !dentro(para)) continue;
+      final sql = dentro(de) && dentro(para) ? reordenarSelect(f.sql, de - ini.$2, para - ini.$2) : null;
+      if (sql == null) {
+        _avisar(
+            dentro(de) && dentro(para)
+                ? 'A fonte em ${f.celula} usa um SELECT que não dá para reordenar aqui: mude a ordem das colunas na fonte (Fontes > editar).'
+                : 'Essa coluna faz parte da fonte de dados em ${f.celula}: mova só dentro dela.',
+            erro: true);
+        return;
+      }
+      fontes[i] = FonteModelo(
+          celula: f.celula, sql: sql, cabecalho: f.cabecalho, rotulos: f.rotulos, somas: f.somas, parametros: f.parametros);
+      celulaFixa[i] = f.celula;
+    }
     _historico();
-    final r = moverColuna(_celulas, _estilos, _colunas, _fontes, de, para);
+    final r = moverColuna(_celulas, _estilos, _colunas, fontes, de, para);
     setState(() {
       _celulas = r.celulas;
       _estilos = r.estilos;
       _colunas = r.colunas;
       _fontes
         ..clear()
-        ..addAll(r.fontes);
-      _calculo = PlanilhaCalculo(_celulas);
+        ..addAll([
+          for (var i = 0; i < r.fontes.length; i++)
+            celulaFixa.containsKey(i)
+                ? FonteModelo(
+                    celula: celulaFixa[i]!,
+                    sql: r.fontes[i].sql,
+                    cabecalho: r.fontes[i].cabecalho,
+                    rotulos: r.fontes[i].rotulos,
+                    somas: r.fontes[i].somas,
+                    parametros: r.fontes[i].parametros)
+                : r.fontes[i]
+        ]);
+      _previa = {};
+      _calculo = _calcular();
       _coluna = novoIndiceDaColuna(_coluna, de, para);
       _editandoRef = null;
       _alterada = true;
       _sincronizar();
     });
+    if (_fontes.isNotEmpty && _podeConsultar) _executar('carregar a prévia dos dados', _carregarPrevias);
   }
 
   /// Aplica uma mudanca de formatacao na celula selecionada (um passo de desfazer).
@@ -786,7 +855,11 @@ class _PlanilhaViewState extends State<PlanilhaView> {
     if (nova == null) return;
     setState(() {
       if (nova.tipo == 'texto') {
-        _colunas.remove(letra);
+        if (_colunas[letra]?.oculta == true) {
+          _colunas[letra] = const ColunaPlanilha('texto', oculta: true);
+        } else {
+          _colunas.remove(letra);
+        }
       } else {
         _colunas[letra] = nova;
       }
@@ -794,11 +867,34 @@ class _PlanilhaViewState extends State<PlanilhaView> {
     });
   }
 
+  /// Esconde (ou mostra) colunas: so a tela muda, os dados e as formulas continuam iguais.
+  void _ocultarColunas(Set<int> colunas, bool ocultar) {
+    if (!_podeEditar || colunas.isEmpty) return;
+    _historico();
+    setState(() {
+      for (final c in colunas) {
+        final letra = nomeColuna(c);
+        final atual = _colunas[letra];
+        if (ocultar) {
+          _colunas[letra] = (atual ?? const ColunaPlanilha('texto')).comOculta(true);
+        } else if (atual != null) {
+          if (atual.tipo == 'texto') {
+            _colunas.remove(letra);
+          } else {
+            _colunas[letra] = atual.comOculta(false);
+          }
+        }
+      }
+      _alterada = true;
+      _sincronizar();
+    });
+  }
+
   /// Linha 1 e' o titulo; formula continua aparecendo como formula.
   ColunaPlanilha? _tipoDaCelula(int linha, int coluna) {
     if (linha == 0) return null;
     final tipo = _colunas[nomeColuna(coluna)];
-    return (_celulas[endereco(linha, coluna)] ?? '').startsWith('=') ? null : tipo;
+    return (_celulas[endereco(linha, coluna)] ?? '').startsWith('=') || tipo?.tipo == 'texto' ? null : tipo;
   }
 
   void _definirCelula(int linha, int coluna, String valor) {
@@ -1494,6 +1590,24 @@ class _PlanilhaViewState extends State<PlanilhaView> {
               PopupMenuItem<String>(value: 'superior', child: Text('Linha em cima')),
             ],
           ),
+          IconButton(
+            key: const Key('ocultar-coluna'),
+            tooltip: 'Ocultar coluna',
+            icon: Icon(Icons.visibility_off_outlined, size: 20, color: _tintaSuave),
+            onPressed: podeAcao ? () => _ocultarColunas({for (var c = _faixa.$3; c <= _faixa.$4; c++) c}, true) : null,
+          ),
+          if (_colunas.values.any((c) => c.oculta))
+            IconButton(
+              key: const Key('mostrar-colunas'),
+              tooltip: 'Mostrar colunas ocultas',
+              icon: Icon(Icons.visibility_outlined, size: 20, color: _tintaSuave),
+              onPressed: _podeEditar && !_ocupado
+                  ? () => _ocultarColunas({
+                        for (var c = 0; c < kPlanilhaMaxColunas; c++)
+                          if (_oculta(c)) c
+                      }, false)
+                  : null,
+            ),
           PopupMenuButton<int>(
             key: const Key('mesclar-celula'),
             tooltip: 'Mesclar células',
@@ -1588,9 +1702,9 @@ class _PlanilhaViewState extends State<PlanilhaView> {
           width: largura,
           height: alto ?? _alturaLinha,
           alignment: alinhamento,
-          padding: const EdgeInsets.symmetric(horizontal: 8),
+          padding: largura <= _larguraOculta ? EdgeInsets.zero : const EdgeInsets.symmetric(horizontal: 8),
           decoration: BoxDecoration(color: fundo, border: contorno ?? const Border(right: borda, bottom: borda)),
-          child: filho,
+          child: largura <= _larguraOculta ? null : filho,
         );
     // cabecalho de linha/coluna da celula selecionada fica destacado, como no Excel
     Widget titulo(double largura, String texto, bool ativo, {double? alto}) => caixa(
@@ -1634,7 +1748,16 @@ class _PlanilhaViewState extends State<PlanilhaView> {
     }
 
     // cabecalho de coluna: arrastar o nome reordena; a alca na borda direita aumenta/diminui so essa coluna
-    Widget cabecalhoColuna(int c) => DragTarget<int>(
+    Widget cabecalhoColuna(int c) => _oculta(c)
+        ? Tooltip(
+            message: 'Coluna ${nomeColuna(c)} oculta: toque para mostrar',
+            child: GestureDetector(
+              key: ValueKey('mostrar-${nomeColuna(c)}'),
+              onTap: _podeEditar ? () => _ocultarColunas({c}, false) : null,
+              child: titulo(_larguraOculta, '', false),
+            ),
+          )
+        : DragTarget<int>(
           onWillAcceptWithDetails: (d) => d.data != c && _podeEditar,
           onAcceptWithDetails: (d) => _moverColuna(d.data, c),
           builder: (context, candidatos, _) => Stack(children: [

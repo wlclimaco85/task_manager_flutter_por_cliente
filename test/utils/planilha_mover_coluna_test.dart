@@ -53,4 +53,16 @@ void main() {
     expect(r.fontes.single.celula, 'A2');
     expect(r.fontes.single.parametros, {'x': 'C'});
   });
+
+  test('reordenarSelect troca a ordem das colunas do SELECT e preserva o resto', () {
+    const sql = 'SELECT id, cod_personal, cod_produtor\nFROM parceiro\nWHERE empresa_id = :empresaId';
+    expect(reordenarSelect(sql, 1, 2),
+        'SELECT id, cod_produtor, cod_personal\nFROM parceiro\nWHERE empresa_id = :empresaId');
+    expect(colunasDoSelect(sql), ['id', 'cod_personal', 'cod_produtor']);
+  });
+
+  test('SELECT com funcao ou * nao e reordenado', () {
+    expect(reordenarSelect('SELECT * FROM t', 0, 1), isNull);
+    expect(reordenarSelect('SELECT sum(a), b FROM t', 0, 1), isNull);
+  });
 }
