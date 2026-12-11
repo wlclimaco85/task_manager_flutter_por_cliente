@@ -7,6 +7,7 @@ import '../utils/api_links.dart';
 import '../utils/app_logger.dart';
 import '../utils/menu_config.dart';
 import '../utils/planilha_estilo.dart';
+import '../utils/planilha_gravar_tabela.dart';
 import '../utils/tenant_context.dart';
 import 'planilha_service.dart';
 
@@ -253,6 +254,20 @@ class MenuPublicadoService {
     return ModeloAberto('${j['titulo']}',
         {for (final e in (j['celulas'] as Map).entries) '${e.key}': '${e.value}'}, j['truncado'] == true,
         estilos: _estilos(j['estilos']), colunas: _colunas(j['colunas']));
+  }
+
+  /// Fontes de tabela do modelo que o usuario pode gravar (Incluir/Editar liberado no Controle de Acesso).
+  Future<List<FonteGravavel>> gravaveis(int modeloId) async {
+    final j = _json(await TenantContext.get('${ApiLinks.planilhaModelos}/$modeloId/gravaveis'), 'ver as fontes gravaveis') as List;
+    return [for (final f in j) FonteGravavel.fromJson(f as Map<String, dynamic>)];
+  }
+
+  /// Grava as linhas na tabela de origem; devolve um resultado por linha, na mesma ordem.
+  Future<List<ResultadoGravar>> gravarNaTabela(int modeloId, String celula, List<LinhaParaGravar> linhas) async {
+    final r = await TenantContext.post(
+        '${ApiLinks.planilhaModelos}/$modeloId/gravar', {'celula': celula, 'linhas': [for (final l in linhas) l.toJson()]});
+    final j = _json(r, 'gravar na tabela') as List;
+    return [for (final x in j) ResultadoGravar.fromJson(x as Map<String, dynamic>)];
   }
 
   static dynamic _json(http.Response r, String acao) {

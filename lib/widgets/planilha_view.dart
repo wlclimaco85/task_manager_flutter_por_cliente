@@ -15,6 +15,7 @@ import '../utils/planilha_acrescentar.dart';
 import '../utils/planilha_colaboracao.dart';
 import '../utils/planilha_estilo.dart';
 import '../utils/planilha_formula.dart';
+import '../utils/planilha_gravar_tabela.dart';
 import '../utils/planilha_mover_coluna.dart';
 import '../utils/planilha_tenant.dart';
 import '../utils/planilha_tipos.dart';
@@ -126,6 +127,13 @@ class _PlanilhaViewState extends State<PlanilhaView> {
   /// empresa_id e parceiro_id sao bloqueados para todos menos o MASTER.
   bool _bloqueada(int coluna) => !_sessao.master && _sessao.empresa != null && _ehColunaDeTenant(coluna);
 
+  /// Fontes de tabela do modelo publicado que este usuario pode gravar, e o conteudo de quando foram carregadas.
+  List<FonteGravavel> _gravaveis = const [];
+  Map<String, String> _baseTabela = {};
+
+  /// id de linha de dados de fonte gravavel: gerado pelo banco, nunca digitado (linha nova recebe o id ao gravar).
+  bool _idBloqueado(int linha, int coluna) => _gravaveis.any((f) => f.ehId(linha, coluna));
+
   @override
   void initState() {
     super.initState();
@@ -165,8 +173,66 @@ class _PlanilhaViewState extends State<PlanilhaView> {
       _estilos = Map.of(m.estilos);
       _colunas = Map.of(m.colunas);
     });
+    await _carregarGravaveis();
     if (m.truncado) _avisar('Alguma consulta foi limitada às primeiras linhas.');
   }
+
+  Future<void> _carregarGravaveis() async {
+    try {
+      final g = await _menu.gravaveis(widget.modeloId!);
+      if (!mounted) return;
+      setState(() {
+        _gravaveis = g;
+        _baseTabela = Map.of(_celulas);
+      });
+    } catch (e, s) {
+      // sem a lista a planilha continua so de leitura da tabela
+      AppLogger.i.warn('PlanilhaView: fontes gravaveis do modelo ${widget.modeloId} falharam: $e | $s');
+      if (mounted) setState(() => _gravaveis = const []);
+    }
+  }
+
+  /// Envia para a tabela de origem as linhas novas e as alteradas; o id gerado volta para a coluna id.
+  Future<void> _gravarNaTabela() => _executar('gravar na tabela', () async {
+        var gravadas = 0;
+        final erros = <String>[];
+        for (final f in _gravaveis) {
+          final linhas = linhasParaGravar(f, _celulas, _baseTabela);
+          if (linhas.isEmpty) continue;
+          final r = await _menu.gravarNaTabela(widget.modeloId!, f.celula, linhas);
+          final ini = f.inicio!;
+          setState(() {
+            for (var i = 0; i < linhas.length && i < r.length; i++) {
+              final l = linhas[i].linha;
+              if (!r[i].ok) {
+                erros.add('Linha ${l + 1}: ${r[i].erro ?? 'recusada'}');
+                continue;
+              }
+              gravadas++;
+              if (f.indiceDoId >= 0 && (r[i].id ?? '').isNotEmpty) {
+                _celulas[endereco(l, ini.$2 + f.indiceDoId)] = r[i].id!;
+              }
+              for (var c = 0; c < f.colunas.length; c++) {
+                final ref = endereco(l, ini.$2 + c);
+                final v = _celulas[ref];
+                v == null ? _baseTabela.remove(ref) : _baseTabela[ref] = v;
+              }
+            }
+            _calculo = _calcular();
+          });
+        }
+        if (erros.isNotEmpty) {
+          AppLogger.i.warn('PlanilhaView: gravar na tabela recusou ${erros.length} linha(s): ${erros.join(" | ")}');
+        }
+        if (gravadas == 0 && erros.isEmpty) {
+          _avisar('Nada para gravar: inclua uma linha ou altere um valor da tabela.');
+        } else if (erros.isEmpty) {
+          _avisar('$gravadas linha(s) gravada(s) na tabela.');
+        } else {
+          _avisar('${gravadas > 0 ? "$gravadas gravada(s). " : ""}Não gravou: ${erros.take(4).join("; ")}${erros.length > 4 ? " (e mais ${erros.length - 4})" : ""}',
+              erro: true);
+        }
+      });
 
   // ------------------------------------------------------------------ edicao simultanea
 
@@ -583,6 +649,10 @@ class _PlanilhaViewState extends State<PlanilhaView> {
 
   void _editar(String valor) {
     if (_bloqueada(_coluna)) return;
+    if (_idBloqueado(_linha, _coluna)) {
+      _avisar('O id é gerado pelo banco: não é digitado. Ele aparece sozinho depois de gravar.', erro: true);
+      return;
+    }
     if (_planilhaDoUsuario &&
         !_sessao.master &&
         _sessao.empresa != null &&
@@ -1314,6 +1384,8 @@ class _PlanilhaViewState extends State<PlanilhaView> {
               ),
               if (!_construindo && widget.modeloId == null) _botao(Icons.note_add_outlined, 'Nova', _nova),
               if (widget.modeloId != null) _botao(Icons.refresh, 'Atualizar dados', _atualizarDados),
+              if (widget.modeloId != null && _gravaveis.isNotEmpty)
+                _botao(Icons.save_as_outlined, 'Gravar na tabela', _gravarNaTabela),
               if (_construindo) ...[
                 _botao(Icons.add_link, 'Fonte de dados', _novaFonte),
                 _botao(Icons.manage_search, 'Campo por SELECT', _novoCampo),
@@ -1645,7 +1717,7 @@ class _PlanilhaViewState extends State<PlanilhaView> {
             child: TextField(
               key: const Key('barra-formula'),
               controller: _barra,
-              readOnly: _bloqueada(_coluna),
+              readOnly: _bloqueada(_coluna) || _idBloqueado(_linha, _coluna),
               style: TextStyle(color: _tinta),
               onChanged: (v) {
                 _celula.text = v;
@@ -1921,7 +1993,7 @@ class _PlanilhaViewState extends State<PlanilhaView> {
                         TextField(
                           key: ValueKey('editor-${endereco(l, c)}'),
                           controller: _celula,
-                          readOnly: _bloqueada(c),
+                          readOnly: _bloqueada(c) || _idBloqueado(l, c),
                           autofocus: true,
                           style: _estiloTexto(_estilos[endereco(l, c)] ?? const EstiloCelula(), cor: _tinta),
                           onChanged: (v) {

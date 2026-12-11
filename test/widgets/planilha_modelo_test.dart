@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:task_manager_flutter/services/menu_publicado_service.dart';
 import 'package:task_manager_flutter/services/planilha_service.dart';
+import 'package:task_manager_flutter/utils/planilha_gravar_tabela.dart';
 import 'package:task_manager_flutter/widgets/planilha_view.dart';
 
 class _Planilhas extends PlanilhaService {
@@ -94,6 +95,35 @@ void main() {
     expect(find.text('Cafe 2'), findsWidgets);
   });
 
+  testWidgets('planilha publicada: Gravar na tabela envia so o alterado e o novo, e o id volta na linha nova', (t) async {
+    final menu = _MenuGravar();
+    await montar(t, PlanilhaView(servico: _Planilhas(), menu: menu, podeConsultar: false, modeloId: 7));
+    expect(find.text('Gravar na tabela'), findsOneWidget);
+
+    await t.tap(find.byKey(const ValueKey('B2')));
+    await t.pump();
+    await t.enterText(find.byKey(const ValueKey('editor-B2')), 'Ana Maria');
+    await t.tap(find.byKey(const ValueKey('B3')));
+    await t.pump();
+    await t.enterText(find.byKey(const ValueKey('editor-B3')), 'Bia');
+    await t.pump();
+    await t.tap(find.text('Gravar na tabela'));
+    await t.pumpAndSettle();
+
+    expect(menu.gravadas.length, 2);
+    expect(menu.gravadas[0]['id'], '1');
+    expect(menu.gravadas[0]['valores'], {'nome': 'Ana Maria'});
+    expect(menu.gravadas[1]['id'], '');
+    expect(menu.gravadas[1]['valores'], {'nome': 'Bia'});
+    expect(find.text('9'), findsWidgets, reason: 'o id gerado aparece na linha nova');
+
+    // gravar de novo nao reenvia nada
+    menu.gravadas.clear();
+    await t.tap(find.text('Gravar na tabela'));
+    await t.pumpAndSettle();
+    expect(menu.gravadas, isEmpty);
+  });
+
   testWidgets('construtor: fonte de tabela leva o tipo lista do dicionario para a coluna', (t) async {
     final menu = _Menu();
     await montar(t,
@@ -129,4 +159,24 @@ class _ComTipos extends _Planilhas {
   Future<ConsultaPlanilha> consultar(String sql) async => const ConsultaPlanilha(['nome', 'situacao'], [
         ['Cafe', 'A']
       ], false);
+}
+
+class _MenuGravar extends _Menu {
+  final gravadas = <Map<String, dynamic>>[];
+
+  @override
+  Future<ModeloAberto> abrirModelo(int id) async =>
+      ModeloAberto('Itens', {'A1': 'id', 'B1': 'nome', 'A2': '1', 'B2': 'Ana'}, false);
+
+  @override
+  Future<List<FonteGravavel>> gravaveis(int modeloId) async =>
+      const [FonteGravavel('A1', 'item', ['id', 'nome'], podeIncluir: true, podeEditar: true)];
+
+  @override
+  Future<List<ResultadoGravar>> gravarNaTabela(int modeloId, String celula, List<LinhaParaGravar> linhas) async {
+    for (final l in linhas) {
+      gravadas.add({'linha': l.linha, ...l.toJson()});
+    }
+    return [for (final l in linhas) ResultadoGravar(l.valores['nome'] != 'ruim', l.id.isEmpty ? '9' : l.id, 'Valor invalido')];
+  }
 }
