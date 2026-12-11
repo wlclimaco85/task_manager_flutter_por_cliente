@@ -456,8 +456,43 @@ class _PlanilhaViewState extends State<PlanilhaView> {
     });
   }
 
+  /// Outro canto da faixa selecionada (o primeiro e' a celula ativa _linha/_coluna); null = so a celula ativa.
+  (int, int)? _fimFaixa;
+
+  (int, int, int, int) get _faixa {
+    final f = _fimFaixa ?? (_linha, _coluna);
+    return (
+      _linha < f.$1 ? _linha : f.$1,
+      _linha < f.$1 ? f.$1 : _linha,
+      _coluna < f.$2 ? _coluna : f.$2,
+      _coluna < f.$2 ? f.$2 : _coluna,
+    );
+  }
+
+  bool _naFaixa(int l, int c) {
+    if (_fimFaixa == null) return false;
+    final (l0, l1, c0, c1) = _faixa;
+    return l >= l0 && l <= l1 && c >= c0 && c <= c1;
+  }
+
+  /// Clique: Shift (ou toque longo) estende a faixa a partir da celula ativa; clique simples seleciona so a celula.
+  void _tocarCelula(int l, int c, {bool estender = false}) {
+    if (estender || HardwareKeyboard.instance.isShiftPressed) {
+      setState(() => _fimFaixa = (l, c));
+    } else {
+      _selecionar(l, c);
+    }
+  }
+
+  /// Linha ou coluna inteira (clique no numero da linha ou na letra da coluna).
+  void _selecionarFaixa(int l0, int c0, int l1, int c1) {
+    _selecionar(l0, c0);
+    setState(() => _fimFaixa = (l1, c1));
+  }
+
   void _selecionar(int linha, int coluna) {
     _editandoRef = null;
+    _fimFaixa = null;
     setState(() {
       _linha = linha.clamp(0, kPlanilhaMaxLinhas - 1);
       _coluna = _ancora(_linha, coluna.clamp(0, kPlanilhaMaxColunas - 1));
@@ -543,13 +578,42 @@ class _PlanilhaViewState extends State<PlanilhaView> {
   void _aplicarEstilo(EstiloCelula Function(EstiloCelula atual) mudar) {
     if (!_podeEditar || _bloqueada(_coluna)) return;
     _historico();
+    final (l0, l1, c0, c1) = _faixa;
     setState(() {
-      final ref = _selecionada;
-      final novo = mudar(_estilos[ref] ?? const EstiloCelula());
-      if (novo.vazio) {
-        _estilos.remove(ref);
-      } else {
-        _estilos[ref] = novo;
+      // vale para toda a faixa selecionada; colunas de empresa/parceiro (tenant) ficam de fora
+      for (var l = l0; l <= l1; l++) {
+        for (var c = c0; c <= c1; c++) {
+          if (_bloqueada(c)) continue;
+          final ref = endereco(l, c);
+          final novo = mudar(_estilos[ref] ?? const EstiloCelula());
+          if (novo.vazio) {
+            _estilos.remove(ref);
+          } else {
+            _estilos[ref] = novo;
+          }
+        }
+      }
+      _alterada = true;
+    });
+  }
+
+  /// Mesclar com faixa: a primeira celula de cada linha ocupa as [n] colunas; null desfaz. Sem faixa, so a ativa.
+  void _mesclar(int? n) {
+    if (!_podeEditar || _bloqueada(_coluna)) return;
+    _historico();
+    final (l0, l1, c0, c1) = _faixa;
+    setState(() {
+      for (var l = l0; l <= l1; l++) {
+        for (var c = c0; c <= c1; c++) {
+          final ref = endereco(l, c);
+          final atual = _estilos[ref] ?? const EstiloCelula();
+          final novo = atual.copyWith(mesclar: c == c0 ? n : null);
+          if (novo.vazio) {
+            _estilos.remove(ref);
+          } else {
+            _estilos[ref] = novo;
+          }
+        }
       }
       _alterada = true;
     });
@@ -1300,8 +1364,12 @@ class _PlanilhaViewState extends State<PlanilhaView> {
             tooltip: 'Mesclar células',
             icon: Icon(Icons.merge_type, size: 20, color: e.mesclar != null ? GridColors.primary : _tintaSuave),
             enabled: podeAcao,
-            onSelected: (v) => _aplicarEstilo((a) => a.copyWith(mesclar: v < 2 ? null : v)),
+            onSelected: (v) => _mesclar(v < 2 ? null : v),
             itemBuilder: (_) => [
+              if (_faixa.$4 > _faixa.$3)
+                PopupMenuItem<int>(
+                    value: _faixa.$4 - _faixa.$3 + 1,
+                    child: Text('Mesclar seleção (${_faixa.$4 - _faixa.$3 + 1} colunas)')),
               const PopupMenuItem<int>(value: 1, child: Text('Desfazer mesclagem')),
               for (var n = 2; n <= 10; n++)
                 PopupMenuItem<int>(value: n, child: Text('Mesclar $n colunas a partir daqui')),
@@ -1421,7 +1489,9 @@ class _PlanilhaViewState extends State<PlanilhaView> {
             overflow: TextOverflow.ellipsis,
             style: _estiloTexto(e,
                 cor: erro ? GridColors.error : (e.corTexto != null ? _corHex(e.corTexto!) : _tinta))),
-        fundo: e.corFundo != null ? _corHex(e.corFundo!) : zebra,
+        fundo: _naFaixa(pos?.$1 ?? -1, pos?.$2 ?? -1)
+            ? GridColors.primarySoft
+            : (e.corFundo != null ? _corHex(e.corFundo!) : zebra),
         contorno: _bordaDoEstilo(e),
         alinhamento: alinhamento,
         alto: altura(pos?.$1 ?? 0),
@@ -1449,11 +1519,15 @@ class _PlanilhaViewState extends State<PlanilhaView> {
                 ),
               ),
               childWhenDragging: Opacity(opacity: 0.4, child: titulo(_largura(c), nomeColuna(c), c == _coluna)),
-              child: Container(
-                decoration: candidatos.isNotEmpty
-                    ? BoxDecoration(border: Border.all(color: GridColors.primary, width: 2))
-                    : null,
-                child: titulo(_largura(c), nomeColuna(c), c == _coluna),
+              child: GestureDetector(
+                key: ValueKey('selecionar-coluna-${nomeColuna(c)}'),
+                onTap: () => _selecionarFaixa(0, c, linhas - 1, c),
+                child: Container(
+                  decoration: candidatos.isNotEmpty
+                      ? BoxDecoration(border: Border.all(color: GridColors.primary, width: 2))
+                      : null,
+                  child: titulo(_largura(c), nomeColuna(c), c == _coluna),
+                ),
               ),
             ),
             Positioned(
@@ -1523,7 +1597,8 @@ class _PlanilhaViewState extends State<PlanilhaView> {
         return GestureDetector(
           key: ValueKey(ref),
           behavior: HitTestBehavior.opaque,
-          onTap: () => _selecionar(l, c),
+          onTap: () => _tocarCelula(l, c),
+          onLongPress: () => _tocarCelula(l, c, estender: true),
           child: caixa(
             _largura(c),
             Container(
@@ -1572,7 +1647,11 @@ class _PlanilhaViewState extends State<PlanilhaView> {
                 itemBuilder: (_, l) => SizedBox(
                   height: altura(l),
                   child: Row(children: [
-                  titulo(_larguraIndice, '${l + 1}', l == _linha, alto: altura(l)),
+                  GestureDetector(
+                    key: ValueKey('selecionar-linha-${l + 1}'),
+                    onTap: () => _selecionarFaixa(l, 0, l, colunas - 1),
+                    child: titulo(_larguraIndice, '${l + 1}', l == _linha, alto: altura(l)),
+                  ),
                   for (var c = 0; c < colunas; c++)
                     if (mescladas.contains(endereco(l, c)))
                       const SizedBox.shrink()
@@ -1609,7 +1688,8 @@ class _PlanilhaViewState extends State<PlanilhaView> {
                       GestureDetector(
                         key: ValueKey(endereco(l, c)),
                         behavior: HitTestBehavior.opaque,
-                        onTap: () => _selecionar(l, c),
+                        onTap: () => _tocarCelula(l, c),
+                        onLongPress: () => _tocarCelula(l, c, estender: true),
                         child: valor(endereco(l, c)),
                       ),
                 ]),

@@ -40,6 +40,30 @@ void main() {
     await t.pumpAndSettle();
   }
 
+  testWidgets('formata a faixa: linha inteira pelo numero e varias celulas com toque longo', (t) async {
+    final s = _Falso();
+    await montar(t, s, master: false);
+    await t.enterText(find.byKey(const ValueKey('editor-A1')), 'x');
+    await t.tap(find.byKey(const ValueKey('selecionar-linha-1')));
+    await t.pump();
+    await t.tap(find.byTooltip('Negrito'));
+    await t.pump();
+    await t.tap(find.byKey(const ValueKey('A2')));
+    await t.pump();
+    await t.longPress(find.byKey(const ValueKey('C3')));
+    await t.pump();
+    await t.tap(find.byTooltip('Itálico'));
+    await t.pump();
+    await t.tap(find.text('Salvar'));
+    await t.pumpAndSettle();
+    final e = s.salvo!.estilos;
+    expect(e['A1']!.negrito, isTrue);
+    expect(e['D1']!.negrito, isTrue);
+    expect(e['B3']!.italico, isTrue);
+    expect(e['A2']!.italico, isTrue);
+    expect(e['D3'], isNull);
+  });
+
   testWidgets('mesclar, fonte maior e salvar levam o estilo da celula', (t) async {
     final s = _Falso();
     await montar(t, s, master: false);
