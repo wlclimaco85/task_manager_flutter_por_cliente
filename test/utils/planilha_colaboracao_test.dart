@@ -58,6 +58,16 @@ void main() {
     expect(diferencas(base, atual), isEmpty);
   });
 
+  test('coluna de tenant trocada pelo servidor entra na tela e nao e reenviada', () {
+    final base = _estado({});
+    final atual = _estado({'C2': '99'});
+
+    aplicarRecebidas(base, atual, [_op(8, 1, 'C2', '7')], 1, enviadas: {'C2': '99'});
+
+    expect(atual.celulas['C2'], '7');
+    expect(diferencas(base, atual), isEmpty);
+  });
+
   test('estilo e remocao recebidos', () {
     final base = _estado({'A1': 'x'});
     final atual = _estado({'A1': 'x'});

@@ -214,7 +214,11 @@ class _PlanilhaViewState extends State<PlanilhaView> {
       _colabSeq = s.seq;
       if (s.versao != null) _versao = s.versao;
       final atual = _estadoAtual();
-      final r = aplicarRecebidas(_colabBase!, atual, s.ops, TenantContext.userId);
+      final r = aplicarRecebidas(_colabBase!, atual, s.ops, TenantContext.userId,
+          enviadas: {
+            for (final o in ops)
+              if (o.mapa == OperacaoPlanilha.celula) o.chave: o.valor == null ? '' : '${o.valor}'
+          });
       if (r.mudouTela) {
         final tocouSelecionada = s.ops.any((o) => o.chave == _selecionada);
         setState(() {

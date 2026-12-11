@@ -217,15 +217,15 @@ class PlanilhaService {
   /// Edicao simultanea: o que os outros mudaram desde [desde] (-1 = so a sequencia atual) e quem esta aberto.
   /// alvo = planilha (Minhas planilhas) ou modelo (Construtor).
   Future<SyncPlanilha> colaboracao(String alvo, int id, int desde, String? celula) async {
-    final c = celula == null ? '' : '&celula=';
-    final r = await TenantContext.get('/colaboracao//?desde=');
+    final c = celula == null ? '' : '&celula=${Uri.encodeQueryComponent(celula)}';
+    final r = await TenantContext.get('$_raiz/colaboracao/$alvo/$id?desde=$desde$c');
     return SyncPlanilha.fromJson(_json(r, 'sincronizar a planilha') as Map<String, dynamic>);
   }
 
   /// Envia so o que mudou; a resposta traz as alteracoes de todos (inclusive estas) desde [desde].
   Future<SyncPlanilha> enviarColaboracao(
       String alvo, int id, int desde, String? celula, List<OperacaoPlanilha> ops) async {
-    final r = await TenantContext.post('/colaboracao//',
+    final r = await TenantContext.post('$_raiz/colaboracao/$alvo/$id',
         {'desde': desde, 'celula': celula, 'ops': [for (final o in ops) o.toJson()]});
     return SyncPlanilha.fromJson(_json(r, 'sincronizar a planilha') as Map<String, dynamic>);
   }

@@ -106,14 +106,18 @@ class Aplicacao {
 }
 
 /// Aplica [ops] (em ordem) em [base] sempre e em [atual] so onde o usuario nao tem alteracao pendente.
-/// [eu] = id do usuario logado: as proprias operacoes so atualizam a base.
-Aplicacao aplicarRecebidas(EstadoPlanilha base, EstadoPlanilha atual, List<RecebidaPlanilha> ops, int? eu) {
+/// [eu] = id do usuario logado. [enviadas] = celulas mandadas neste envio (chave -> texto, vazio = apagada): se o
+/// servidor devolveu outro valor (coluna de empresa/parceiro) e o usuario nao mexeu de novo, a tela fica com o do
+/// servidor; sem isso a diferenca seria reenviada para sempre.
+Aplicacao aplicarRecebidas(EstadoPlanilha base, EstadoPlanilha atual, List<RecebidaPlanilha> ops, int? eu,
+    {Map<String, String> enviadas = const {}}) {
   final conflitos = <(String, String)>[];
   var mudou = false;
   for (final o in ops) {
     switch (o.mapa) {
       case OperacaoPlanilha.celula:
-        final pendente = (atual.celulas[o.chave] ?? '') != (base.celulas[o.chave] ?? '');
+        final pendente = (atual.celulas[o.chave] ?? '') != (base.celulas[o.chave] ?? '') &&
+            !(o.autorId == eu && enviadas[o.chave] == (atual.celulas[o.chave] ?? ''));
         final novo = o.valor == null ? '' : '${o.valor}';
         _por(base.celulas, o.chave, novo.isEmpty ? null : novo);
         if (!pendente) {
