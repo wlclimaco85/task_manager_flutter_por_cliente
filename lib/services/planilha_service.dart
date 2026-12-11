@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import '../utils/api_links.dart';
+import '../utils/planilha_colaboracao.dart';
 import '../utils/planilha_estilo.dart';
 import '../utils/tenant_context.dart';
 
@@ -211,6 +212,22 @@ class PlanilhaService {
         ? await TenantContext.post(_raiz, corpo)
         : await TenantContext.put('$_raiz/${p.id}', corpo);
     return _planilha(_json(r, 'salvar a planilha'));
+  }
+
+  /// Edicao simultanea: o que os outros mudaram desde [desde] (-1 = so a sequencia atual) e quem esta aberto.
+  /// alvo = planilha (Minhas planilhas) ou modelo (Construtor).
+  Future<SyncPlanilha> colaboracao(String alvo, int id, int desde, String? celula) async {
+    final c = celula == null ? '' : '&celula=';
+    final r = await TenantContext.get('/colaboracao//?desde=');
+    return SyncPlanilha.fromJson(_json(r, 'sincronizar a planilha') as Map<String, dynamic>);
+  }
+
+  /// Envia so o que mudou; a resposta traz as alteracoes de todos (inclusive estas) desde [desde].
+  Future<SyncPlanilha> enviarColaboracao(
+      String alvo, int id, int desde, String? celula, List<OperacaoPlanilha> ops) async {
+    final r = await TenantContext.post('/colaboracao//',
+        {'desde': desde, 'celula': celula, 'ops': [for (final o in ops) o.toJson()]});
+    return SyncPlanilha.fromJson(_json(r, 'sincronizar a planilha') as Map<String, dynamic>);
   }
 
   Future<void> excluir(int id) async {

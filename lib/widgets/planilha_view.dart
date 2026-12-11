@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -10,6 +12,7 @@ import '../utils/file_saver_compat.dart';
 import '../utils/grid_colors.dart';
 import '../utils/planilha_acao.dart';
 import '../utils/planilha_acrescentar.dart';
+import '../utils/planilha_colaboracao.dart';
 import '../utils/planilha_estilo.dart';
 import '../utils/planilha_formula.dart';
 import '../utils/planilha_mover_coluna.dart';
@@ -122,9 +125,12 @@ class _PlanilhaViewState extends State<PlanilhaView> {
   @override
   void initState() {
     super.initState();
+    _colabTimer = Timer.periodic(_colabIntervalo, (_) => _colaborar());
     final modelo = widget.edicaoModelo;
     if (modelo != null) {
       _celulas = Map.of(modelo.celulas);
+      _estilos = Map.of(modelo.estilos);
+      _colunas = Map.of(modelo.colunas);
       _id = modelo.id;
       _nome.text = modelo.titulo;
       _descricao = modelo.descricao;
@@ -151,8 +157,123 @@ class _PlanilhaViewState extends State<PlanilhaView> {
   Future<void> _carregarModelo() async {
     final m = await _menu.abrirModelo(widget.modeloId!);
     _substituir(m.celulas, nome: m.titulo);
+    setState(() {
+      _estilos = Map.of(m.estilos);
+      _colunas = Map.of(m.colunas);
+    });
     if (m.truncado) _avisar('Alguma consulta foi limitada às primeiras linhas.');
   }
+
+  // ------------------------------------------------------------------ edicao simultanea
+
+  static const Duration _colabIntervalo = Duration(seconds: 1);
+  Timer? _colabTimer;
+
+  /// Ultimo estado igual ao do servidor; o que difere dele e' alteracao local ainda nao enviada.
+  EstadoPlanilha? _colabBase;
+  String? _colabChave;
+  int _colabSeq = -1;
+  bool _colabOcupado = false;
+  bool _colabAvisouFalha = false;
+  List<PresentePlanilha> _presentes = const [];
+
+  /// planilha = Minhas planilhas salvas; modelo = Construtor (MASTER). Planilha publicada (so leitura) nao sincroniza.
+  String? get _colabAlvo =>
+      _id == null ? null : (_construindo ? 'modelo' : (widget.modeloId == null ? 'planilha' : null));
+
+  EstadoPlanilha _estadoAtual() => EstadoPlanilha(_celulas, _estilos, _colunas);
+
+  /// A cada segundo: envia o que mudou (ou so pergunta) e aplica o que os outros mudaram, sem apagar o que o
+  /// usuario ainda nao enviou. Mesma celula: vale a que chega por ultimo no servidor.
+  Future<void> _colaborar() async {
+    final alvo = _colabAlvo;
+    final id = _id;
+    if (alvo == null || id == null || _colabOcupado || !mounted) return;
+    final chave = '$alvo:$id';
+    _colabOcupado = true;
+    try {
+      if (_colabBase == null || _colabChave != chave) {
+        final s = await _svc.colaboracao(alvo, id, -1, _selecionada);
+        if (!mounted) return;
+        _colabChave = chave;
+        _colabSeq = s.seq;
+        _colabBase = _estadoAtual();
+        _mostrarPresentes(s.presentes);
+        return;
+      }
+      final ops = _podeEditar ? diferencas(_colabBase!, _estadoAtual()) : const <OperacaoPlanilha>[];
+      final s = ops.isEmpty
+          ? await _svc.colaboracao(alvo, id, _colabSeq, _selecionada)
+          : await _svc.enviarColaboracao(alvo, id, _colabSeq, _selecionada, ops);
+      if (!mounted || _colabChave != '$_colabAlvo:$_id') return;
+      if (s.recarregar) {
+        _colabBase = null;
+        _avisar('Muitas alterações de outras pessoas: abra a planilha de novo para ver tudo.', erro: true);
+        return;
+      }
+      _colabSeq = s.seq;
+      if (s.versao != null) _versao = s.versao;
+      final atual = _estadoAtual();
+      final r = aplicarRecebidas(_colabBase!, atual, s.ops, TenantContext.userId);
+      if (r.mudouTela) {
+        final tocouSelecionada = s.ops.any((o) => o.chave == _selecionada);
+        setState(() {
+          _celulas = atual.celulas;
+          _estilos = atual.estilos;
+          _colunas = atual.colunas;
+          _calculo = _calcular();
+          if (tocouSelecionada && _editandoRef != _selecionada) _sincronizar();
+        });
+      }
+      if (r.conflitos.isNotEmpty) {
+        final (ref, autor) = r.conflitos.first;
+        _avisar('$autor também alterou $ref agora. Ficou o seu texto.');
+      }
+      _mostrarPresentes(s.presentes);
+      _colabAvisouFalha = false;
+    } catch (e) {
+      // falha de rede ou permissao: tenta de novo no proximo segundo; avisa uma vez so
+      if (!_colabAvisouFalha) {
+        _colabAvisouFalha = true;
+        AppLogger.i.warn('Planilha $chave: falha ao sincronizar a edição simultânea: $e');
+      }
+    } finally {
+      _colabOcupado = false;
+    }
+  }
+
+  void _mostrarPresentes(List<PresentePlanilha> novos) {
+    String assinatura(List<PresentePlanilha> l) => [for (final p in l) '${p.usuarioId}:${p.celula}'].join('|');
+    if (assinatura(novos) == assinatura(_presentes)) return;
+    setState(() => _presentes = novos);
+  }
+
+  Color _corDoPresente(int usuarioId) => _corHex(_paletaCores[1 + usuarioId % (_paletaCores.length - 1)].$2);
+
+  Border? _bordaDoPresente(String ref) {
+    for (final p in _presentes) {
+      if (p.celula == ref) return Border.all(color: _corDoPresente(p.usuarioId), width: 2);
+    }
+    return null;
+  }
+
+  /// Quem mais esta com a planilha aberta, com a cor que marca a celula de cada um.
+  Widget _barraPresentes() => Container(
+        key: const Key('presentes-planilha'),
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+        decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: GridColors.divider))),
+        child: Wrap(spacing: 12, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+          Text('Editando agora:', style: TextStyle(fontSize: 12, color: _tintaSuave)),
+          for (final p in _presentes)
+            Row(mainAxisSize: MainAxisSize.min, children: [
+              CircleAvatar(radius: 5, backgroundColor: _corDoPresente(p.usuarioId)),
+              const SizedBox(width: 4),
+              Text(p.celula == null ? p.nome : '${p.nome} (${p.celula})',
+                  style: TextStyle(fontSize: 12, color: _tinta, fontWeight: FontWeight.w600)),
+            ]),
+        ]),
+      );
 
   Future<void> _atualizarDados() async {
     if (await _podeDescartar()) await _executar('atualizar os dados', _carregarModelo);
@@ -160,7 +281,13 @@ class _PlanilhaViewState extends State<PlanilhaView> {
 
   Future<void> _salvarModelo() => _executar('salvar o modelo', () async {
         final m = await _menu.salvarModelo(ModeloPlanilha(
-            id: _id, titulo: _nome.text.trim(), descricao: _descricao, celulas: _celulas, fontes: _fontes));
+            id: _id,
+            titulo: _nome.text.trim(),
+            descricao: _descricao,
+            celulas: _celulas,
+            fontes: _fontes,
+            estilos: _estilos,
+            colunas: _colunas));
         _id = m.id;
         _alterada = false;
         _avisar('Modelo salvo.');
@@ -380,6 +507,7 @@ class _PlanilhaViewState extends State<PlanilhaView> {
 
   @override
   void dispose() {
+    _colabTimer?.cancel();
     _nome.dispose();
     _barra.dispose();
     _celula.dispose();
@@ -622,6 +750,8 @@ class _PlanilhaViewState extends State<PlanilhaView> {
   /// Troca a planilha aberta (conteudo, tipos de coluna, versao e permissoes).
   void _substituir(Map<String, String> celulas, {int? id, String? nome, PlanilhaDados? de}) {
     _pilhaDesfazer.clear();
+    _colabBase = null; // outra planilha: a edicao simultanea recomeca do estado aberto
+    _presentes = const [];
     _pilhaRefazer.clear();
     _editandoRef = null;
     setState(() {
@@ -995,6 +1125,7 @@ class _PlanilhaViewState extends State<PlanilhaView> {
               decoration: _cartao(),
               child: Column(children: [
                 _barraFormatacao(),
+                if (_presentes.isNotEmpty) _barraPresentes(),
                 _barraFormula(),
                 Expanded(child: _grade(linhas, colunas)),
               ]),
@@ -1492,7 +1623,7 @@ class _PlanilhaViewState extends State<PlanilhaView> {
         fundo: _naFaixa(pos?.$1 ?? -1, pos?.$2 ?? -1)
             ? GridColors.primarySoft
             : (e.corFundo != null ? _corHex(e.corFundo!) : zebra),
-        contorno: _bordaDoEstilo(e),
+        contorno: _bordaDoPresente(ref) ?? _bordaDoEstilo(e),
         alinhamento: alinhamento,
         alto: altura(pos?.$1 ?? 0),
       );

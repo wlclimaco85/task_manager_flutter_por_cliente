@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import '../utils/api_links.dart';
 import '../utils/app_logger.dart';
 import '../utils/menu_config.dart';
+import '../utils/planilha_estilo.dart';
 import '../utils/tenant_context.dart';
 import 'planilha_service.dart';
 
@@ -90,9 +91,17 @@ class ModeloPlanilha {
   final String? descricao;
   final Map<String, String> celulas;
   final List<FonteModelo> fontes;
+  final Map<String, EstiloCelula> estilos;
+  final Map<String, ColunaPlanilha> colunas;
 
   const ModeloPlanilha(
-      {this.id, required this.titulo, this.descricao, this.celulas = const {}, this.fontes = const []});
+      {this.id,
+      required this.titulo,
+      this.descricao,
+      this.celulas = const {},
+      this.fontes = const [],
+      this.estilos = const {},
+      this.colunas = const {}});
 
   factory ModeloPlanilha.fromJson(Map<String, dynamic> j) => ModeloPlanilha(
         id: (j['id'] as num?)?.toInt(),
@@ -100,6 +109,8 @@ class ModeloPlanilha {
         descricao: j['descricao']?.toString(),
         celulas: {for (final e in ((j['celulas'] as Map?) ?? const {}).entries) '${e.key}': '${e.value}'},
         fontes: [for (final f in (j['fontes'] as List?) ?? const []) FonteModelo.fromJson(f as Map<String, dynamic>)],
+        estilos: _estilos(j['estilos']),
+        colunas: _colunas(j['colunas']),
       );
 
   Map<String, dynamic> toJson() => {
@@ -107,14 +118,31 @@ class ModeloPlanilha {
         'descricao': descricao,
         'celulas': celulas,
         'fontes': [for (final f in fontes) f.toJson()],
+        'estilos': {
+          for (final e in estilos.entries)
+            if (!e.value.vazio) e.key: e.value.toJson()
+        },
+        'colunas': {for (final e in colunas.entries) e.key: e.value.toJson()},
       };
 }
+
+Map<String, EstiloCelula> _estilos(Object? j) => {
+      for (final e in ((j as Map?) ?? const {}).entries)
+        '${e.key}': EstiloCelula.fromJson(Map<String, dynamic>.from(e.value as Map))
+    };
+
+Map<String, ColunaPlanilha> _colunas(Object? j) => {
+      for (final e in ((j as Map?) ?? const {}).entries)
+        '${e.key}': ColunaPlanilha.fromJson(Map<String, dynamic>.from(e.value as Map))
+    };
 
 class ModeloAberto {
   final String titulo;
   final Map<String, String> celulas;
   final bool truncado;
-  const ModeloAberto(this.titulo, this.celulas, this.truncado);
+  final Map<String, EstiloCelula> estilos;
+  final Map<String, ColunaPlanilha> colunas;
+  const ModeloAberto(this.titulo, this.celulas, this.truncado, {this.estilos = const {}, this.colunas = const {}});
 }
 
 class RoleResumo {
@@ -223,7 +251,8 @@ class MenuPublicadoService {
   Future<ModeloAberto> abrirModelo(int id) async {
     final j = _json(await TenantContext.get('${ApiLinks.planilhaModelos}/$id/abrir'), 'abrir a planilha');
     return ModeloAberto('${j['titulo']}',
-        {for (final e in (j['celulas'] as Map).entries) '${e.key}': '${e.value}'}, j['truncado'] == true);
+        {for (final e in (j['celulas'] as Map).entries) '${e.key}': '${e.value}'}, j['truncado'] == true,
+        estilos: _estilos(j['estilos']), colunas: _colunas(j['colunas']));
   }
 
   static dynamic _json(http.Response r, String acao) {

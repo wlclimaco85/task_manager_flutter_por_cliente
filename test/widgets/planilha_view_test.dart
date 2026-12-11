@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:task_manager_flutter/services/planilha_service.dart';
+import 'package:task_manager_flutter/utils/planilha_colaboracao.dart';
 import 'package:task_manager_flutter/widgets/planilha_view.dart';
 
 class _Falso extends PlanilhaService {
@@ -29,6 +30,29 @@ class _Falso extends PlanilhaService {
     salvo = p;
     return PlanilhaDados(id: 1, nome: p.nome, celulas: p.celulas);
   }
+
+  // edicao simultanea: [outros] chega na proxima sincronizacao; o que o app manda fica em [enviadas]
+  final List<RecebidaPlanilha> outros = [];
+  final List<PresentePlanilha> presentes = [];
+  final List<OperacaoPlanilha> enviadas = [];
+  int _seq = 0;
+
+  SyncPlanilha _sync(List<RecebidaPlanilha> proprias) {
+    final ops = [...proprias, ...outros];
+    outros.clear();
+    return SyncPlanilha(_seq += ops.length, null, ops, List.of(presentes), false);
+  }
+
+  @override
+  Future<SyncPlanilha> colaboracao(String alvo, int id, int desde, String? celula) async =>
+      desde < 0 ? SyncPlanilha(_seq, null, const [], List.of(presentes), false) : _sync(const []);
+
+  @override
+  Future<SyncPlanilha> enviarColaboracao(
+      String alvo, int id, int desde, String? celula, List<OperacaoPlanilha> ops) async {
+    enviadas.addAll(ops);
+    return _sync([for (final o in ops) RecebidaPlanilha(0, null, null, o.mapa, o.chave, o.valor)]);
+  }
 }
 
 void main() {
@@ -39,6 +63,27 @@ void main() {
     await t.pumpWidget(MaterialApp(home: Scaffold(body: PlanilhaView(servico: s, podeConsultar: master))));
     await t.pumpAndSettle();
   }
+
+  testWidgets('edicao simultanea: envia o que mudou, recebe o dos outros e mostra quem esta aberto', (t) async {
+    final s = _Falso();
+    await montar(t, s, master: false);
+    await t.enterText(find.byKey(const ValueKey('editor-A1')), 'Data');
+    await t.tap(find.text('Salvar'));
+    await t.pumpAndSettle();
+    await t.pump(const Duration(seconds: 1)); // comeca a sincronizar a planilha salva
+
+    s.outros.add(const RecebidaPlanilha(1, 2, 'Maria', 'celula', 'D2', 'Fornecedor'));
+    s.presentes.add(const PresentePlanilha(2, 'Maria', 'D2'));
+    await t.tap(find.byKey(const ValueKey('B1')));
+    await t.pump();
+    await t.enterText(find.byKey(const ValueKey('editor-B1')), 'Categoria');
+    await t.pump(const Duration(seconds: 1));
+    await t.pump();
+
+    expect(s.enviadas.map((o) => '${o.chave}=${o.valor}'), contains('B1=Categoria'));
+    expect(find.text('Fornecedor'), findsOneWidget);
+    expect(find.text('Maria (D2)'), findsOneWidget);
+  });
 
   testWidgets('formata a faixa: linha inteira pelo numero e varias celulas com toque longo', (t) async {
     final s = _Falso();
