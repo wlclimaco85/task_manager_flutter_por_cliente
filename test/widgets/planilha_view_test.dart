@@ -40,6 +40,27 @@ void main() {
     await t.pumpAndSettle();
   }
 
+  testWidgets('mesclar, fonte maior e salvar levam o estilo da celula', (t) async {
+    final s = _Falso();
+    await montar(t, s, master: false);
+    await t.enterText(find.byKey(const ValueKey('editor-A1')), 'Controle de orçamento');
+    await t.tap(find.byKey(const Key('mesclar-celula')));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Mesclar 3 colunas a partir daqui'));
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('Aumentar fonte'));
+    await t.pump();
+    expect((t.widget<Text>(find.byKey(const Key('tamanho-celula')))).data, '14');
+    // B1 e C1 ficam cobertas pela A1; D1 continua na grade
+    expect(find.byKey(const ValueKey('B1')), findsNothing);
+    expect(find.byKey(const ValueKey('C1')), findsNothing);
+    expect(find.byKey(const ValueKey('D1')), findsOneWidget);
+    await t.tap(find.text('Salvar'));
+    await t.pumpAndSettle();
+    expect(s.salvo!.estilos['A1']!.mesclar, 3);
+    expect(s.salvo!.estilos['A1']!.tamanho, 14);
+  });
+
   testWidgets('digita, calcula formula e salva', (t) async {
     final s = _Falso();
     await montar(t, s, master: false);

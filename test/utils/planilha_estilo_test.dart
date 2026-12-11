@@ -52,4 +52,29 @@ void main() {
       expect(const EstiloCelula(negrito: true).vazio, isFalse);
     });
   });
+
+  group('fonte, borda, mesclagem e data', () {
+    test('ida e volta pelo JSON preserva os campos novos', () {
+      const e = EstiloCelula(sublinhado: true, fonte: 'serifa', tamanho: 32, borda: 'inferior', mesclar: 7);
+      final volta = EstiloCelula.fromJson(e.toJson());
+      expect(volta.sublinhado, isTrue);
+      expect(volta.fonte, 'serifa');
+      expect(volta.tamanho, 32);
+      expect(volta.borda, 'inferior');
+      expect(volta.mesclar, 7);
+      expect(volta.vazio, isFalse);
+    });
+
+    test('numero de serie do Excel vira data', () {
+      expect(dataDoExcel(47609), '06/05/2030');
+      expect(dataDoExcel(47609, extenso: true), '6 de mai. de 2030');
+      expect(dataDoExcel(0), isNull);
+    });
+
+    test('formato data na celula; texto que nao e numero fica como esta', () {
+      const e = EstiloCelula(formato: 'data_extenso');
+      expect(exibirComEstilo('47633', e, 47633), '30 de mai. de 2030');
+      expect(exibirComEstilo('abc', e, null), 'abc');
+    });
+  });
 }

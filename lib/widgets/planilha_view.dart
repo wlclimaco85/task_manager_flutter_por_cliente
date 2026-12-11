@@ -460,9 +460,18 @@ class _PlanilhaViewState extends State<PlanilhaView> {
     _editandoRef = null;
     setState(() {
       _linha = linha.clamp(0, kPlanilhaMaxLinhas - 1);
-      _coluna = coluna.clamp(0, kPlanilhaMaxColunas - 1);
+      _coluna = _ancora(_linha, coluna.clamp(0, kPlanilhaMaxColunas - 1));
       _sincronizar();
     });
+  }
+
+  /// Celula coberta por uma mesclagem a esquerda vira a celula que mesclou (a ancora); as outras ficam como estao.
+  int _ancora(int linha, int coluna) {
+    for (var c = coluna - 1; c >= 0 && c > coluna - EstiloCelula.maxMesclar; c--) {
+      final k = _estilos[endereco(linha, c)]?.mesclar;
+      if (k != null && c + k > coluna) return c;
+    }
+    return coluna;
   }
 
   void _sincronizar() {
@@ -1100,12 +1109,68 @@ class _PlanilhaViewState extends State<PlanilhaView> {
 
   Color _corHex(String hex) => Color(int.parse('FF${hex.substring(1)}', radix: 16));
 
-  /// Barra de formatacao no estilo de planilhas: desfazer/refazer, negrito/italico/tachado, cores, alinhamento,
-  /// formato de numero e casas decimais. Age na celula selecionada.
+  /// Fontes de texto oferecidas (valor gravado, rotulo). Vazio = fonte padrao do app.
+  static const List<(String, String)> _fontesDeTexto = [
+    ('', 'Padrão'),
+    ('serifa', 'Serifa'),
+    ('mono', 'Monoespaçada'),
+  ];
+
+  /// Texto da celula com fonte, tamanho, negrito/italico e sublinhado/tachado do estilo.
+  TextStyle _estiloTexto(EstiloCelula e, {Color? cor}) => TextStyle(
+        fontSize: (e.tamanho ?? EstiloCelula.tamanhoPadrao).toDouble(),
+        fontFamily: switch (e.fonte) { 'serifa' => 'Georgia', 'mono' => 'Courier New', _ => null },
+        fontFamilyFallback: switch (e.fonte) {
+          'serifa' => const ['serif'],
+          'mono' => const ['monospace'],
+          _ => null,
+        },
+        color: cor,
+        fontWeight: e.negrito ? FontWeight.w700 : null,
+        fontStyle: e.italico ? FontStyle.italic : null,
+        decoration: TextDecoration.combine([
+          if (e.sublinhado) TextDecoration.underline,
+          if (e.tachado) TextDecoration.lineThrough,
+        ]),
+      );
+
+  void _mudarTamanho(int novo) => _aplicarEstilo((a) => a.copyWith(
+      tamanho: novo == EstiloCelula.tamanhoPadrao
+          ? null
+          : novo.clamp(EstiloCelula.minTamanho, EstiloCelula.maxTamanho)));
+
+  /// Linha cresce para caber a maior fonte dela (titulo grande na linha 1, como no Canva).
+  Map<int, double> _alturasDasLinhas() {
+    final alturas = <int, double>{};
+    _estilos.forEach((ref, e) {
+      final t = e.tamanho;
+      final l = posicao(ref)?.$1;
+      if (t == null || l == null) return;
+      final h = t * 1.5 + 14;
+      if (h > (alturas[l] ?? _alturaLinha)) alturas[l] = h;
+    });
+    return alturas;
+  }
+
+  /// Borda escolhida na celula; null = grade normal.
+  Border? _bordaDoEstilo(EstiloCelula e) {
+    final forte = BorderSide(color: _tinta, width: 1.4);
+    const grade = BorderSide(color: GridColors.divider, width: 0.8);
+    return switch (e.borda) {
+      'todas' => Border.all(color: _tinta, width: 1.4),
+      'inferior' => Border(right: grade, bottom: forte),
+      'superior' => Border(top: forte, right: grade, bottom: grade),
+      _ => null,
+    };
+  }
+
+  /// Barra de formatacao no estilo de planilhas: desfazer/refazer, negrito/italico/sublinhado/tachado, fonte e
+  /// tamanho, cores, alinhamento, formato de numero/data, casas decimais, bordas e mesclagem. Age na celula selecionada.
   Widget _barraFormatacao() {
     final e = _estilos[_selecionada] ?? const EstiloCelula();
     final podeAcao = _podeEditar && !_ocupado && !_bloqueada(_coluna);
     final casas = e.casas ?? (e.formato == 'percentual' ? 0 : 2);
+    final tamanho = e.tamanho ?? EstiloCelula.tamanhoPadrao;
 
     Widget ic(IconData icone, String dica, VoidCallback? aoTocar, {bool ativo = false}) => IconButton(
           tooltip: dica,
@@ -1150,9 +1215,38 @@ class _PlanilhaViewState extends State<PlanilhaView> {
           ic(Icons.format_italic, 'Itálico',
               podeAcao ? () => _aplicarEstilo((a) => a.copyWith(italico: !a.italico)) : null,
               ativo: e.italico),
+          ic(Icons.format_underlined, 'Sublinhado',
+              podeAcao ? () => _aplicarEstilo((a) => a.copyWith(sublinhado: !a.sublinhado)) : null,
+              ativo: e.sublinhado),
           ic(Icons.format_strikethrough, 'Tachado',
               podeAcao ? () => _aplicarEstilo((a) => a.copyWith(tachado: !a.tachado)) : null,
               ativo: e.tachado),
+          _separador(),
+          PopupMenuButton<String>(
+            key: const Key('fonte-celula'),
+            tooltip: 'Fonte',
+            enabled: podeAcao,
+            onSelected: (v) => _aplicarEstilo((a) => a.copyWith(fonte: v.isEmpty ? null : v)),
+            itemBuilder: (_) => [
+              for (final f in _fontesDeTexto)
+                PopupMenuItem<String>(
+                    value: f.$1,
+                    child: Text(f.$2, style: _estiloTexto(EstiloCelula(fonte: f.$1.isEmpty ? null : f.$1)))),
+            ],
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Text(_fontesDeTexto.firstWhere((f) => f.$1 == (e.fonte ?? '')).$2,
+                    style: TextStyle(fontSize: 13, color: podeAcao ? _tinta : _tintaSuave)),
+                Icon(Icons.arrow_drop_down, size: 18, color: _tintaSuave),
+              ]),
+            ),
+          ),
+          ic(Icons.remove, 'Diminuir fonte',
+              podeAcao && tamanho > EstiloCelula.minTamanho ? () => _mudarTamanho(tamanho - 1) : null),
+          Text('$tamanho', key: const Key('tamanho-celula'), style: TextStyle(fontSize: 13, color: _tinta)),
+          ic(Icons.add, 'Aumentar fonte',
+              podeAcao && tamanho < EstiloCelula.maxTamanho ? () => _mudarTamanho(tamanho + 1) : null),
           _separador(),
           seletorCor('Cor do texto', Icons.format_color_text, e.corTexto,
               (cor) => _aplicarEstilo((a) => a.copyWith(corTexto: cor))),
@@ -1179,12 +1273,40 @@ class _PlanilhaViewState extends State<PlanilhaView> {
               PopupMenuItem<String>(value: 'numero', child: Text('Número')),
               PopupMenuItem<String>(value: 'moeda', child: Text('Moeda (R\$)')),
               PopupMenuItem<String>(value: 'percentual', child: Text('Porcentagem')),
+              PopupMenuItem<String>(value: 'data', child: Text('Data (30/05/2030)')),
+              PopupMenuItem<String>(value: 'data_extenso', child: Text('Data por extenso (30 de mai. de 2030)')),
             ],
           ),
           ic(Icons.exposure_neg_1, 'Menos casas decimais',
               podeAcao && casas > 0 ? () => _aplicarEstilo((a) => a.copyWith(casas: casas - 1)) : null),
           ic(Icons.exposure_plus_1, 'Mais casas decimais',
               podeAcao && casas < EstiloCelula.maxCasas ? () => _aplicarEstilo((a) => a.copyWith(casas: casas + 1)) : null),
+          _separador(),
+          PopupMenuButton<String>(
+            key: const Key('borda-celula'),
+            tooltip: 'Bordas',
+            icon: Icon(Icons.border_all, size: 20, color: e.borda != null ? GridColors.primary : _tintaSuave),
+            enabled: podeAcao,
+            onSelected: (v) => _aplicarEstilo((a) => a.copyWith(borda: v.isEmpty ? null : v)),
+            itemBuilder: (_) => const [
+              PopupMenuItem<String>(value: '', child: Text('Sem borda')),
+              PopupMenuItem<String>(value: 'todas', child: Text('Contorno')),
+              PopupMenuItem<String>(value: 'inferior', child: Text('Linha embaixo')),
+              PopupMenuItem<String>(value: 'superior', child: Text('Linha em cima')),
+            ],
+          ),
+          PopupMenuButton<int>(
+            key: const Key('mesclar-celula'),
+            tooltip: 'Mesclar células',
+            icon: Icon(Icons.merge_type, size: 20, color: e.mesclar != null ? GridColors.primary : _tintaSuave),
+            enabled: podeAcao,
+            onSelected: (v) => _aplicarEstilo((a) => a.copyWith(mesclar: v < 2 ? null : v)),
+            itemBuilder: (_) => [
+              const PopupMenuItem<int>(value: 1, child: Text('Desfazer mesclagem')),
+              for (var n = 2; n <= 10; n++)
+                PopupMenuItem<int>(value: n, child: Text('Mesclar $n colunas a partir daqui')),
+            ],
+          ),
         ]),
       ),
     );
@@ -1236,24 +1358,46 @@ class _PlanilhaViewState extends State<PlanilhaView> {
 
   Widget _grade(int linhas, int colunas) {
     const borda = BorderSide(color: GridColors.divider, width: 0.8);
+    final alturas = _alturasDasLinhas();
+    double altura(int l) => alturas[l] ?? _alturaLinha;
+    // mesclagem: a celula ancora ocupa as colunas seguintes, que nao sao desenhadas
+    final mescladas = <String>{};
+    _estilos.forEach((ref, e) {
+      final k = e.mesclar;
+      final p = posicao(ref);
+      if (k == null || p == null) return;
+      for (var c = p.$2 + 1; c < p.$2 + k && c < colunas; c++) {
+        mescladas.add(endereco(p.$1, c));
+      }
+    });
+    double larguraMesclada(int l, int c) {
+      final k = _estilos[endereco(l, c)]?.mesclar ?? 1;
+      var total = 0.0;
+      for (var i = c; i < c + k && i < colunas; i++) {
+        total += _largura(i);
+      }
+      return total;
+    }
+
     Widget caixa(double largura, Widget filho,
-            {Color? fundo, Border? contorno, Alignment alinhamento = Alignment.centerLeft}) =>
+            {Color? fundo, Border? contorno, Alignment alinhamento = Alignment.centerLeft, double? alto}) =>
         Container(
           width: largura,
-          height: _alturaLinha,
+          height: alto ?? _alturaLinha,
           alignment: alinhamento,
           padding: const EdgeInsets.symmetric(horizontal: 8),
           decoration: BoxDecoration(color: fundo, border: contorno ?? const Border(right: borda, bottom: borda)),
           child: filho,
         );
     // cabecalho de linha/coluna da celula selecionada fica destacado, como no Excel
-    Widget titulo(double largura, String texto, bool ativo) => caixa(
+    Widget titulo(double largura, String texto, bool ativo, {double? alto}) => caixa(
           largura,
           Text(texto,
               style: TextStyle(
                   fontSize: 12, fontWeight: FontWeight.w700, color: ativo ? GridColors.primary : _tintaSuave)),
           fundo: ativo ? GridColors.primarySoft : GridColors.surfaceMuted,
           alinhamento: Alignment.center,
+          alto: alto,
         );
     Widget valor(String ref) {
       final texto = _calculo.exibir(ref);
@@ -1271,19 +1415,16 @@ class _PlanilhaViewState extends State<PlanilhaView> {
         _ => numero != null ? Alignment.centerRight : Alignment.centerLeft,
       };
       return caixa(
-        _largura(pos?.$2 ?? 0),
+        larguraMesclada(pos?.$1 ?? 0, pos?.$2 ?? 0),
         Text(mostrado,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 13,
-              color: erro ? GridColors.error : (e.corTexto != null ? _corHex(e.corTexto!) : _tinta),
-              fontWeight: e.negrito ? FontWeight.w700 : null,
-              fontStyle: e.italico ? FontStyle.italic : null,
-              decoration: e.tachado ? TextDecoration.lineThrough : null,
-            )),
+            style: _estiloTexto(e,
+                cor: erro ? GridColors.error : (e.corTexto != null ? _corHex(e.corTexto!) : _tinta))),
         fundo: e.corFundo != null ? _corHex(e.corFundo!) : zebra,
+        contorno: _bordaDoEstilo(e),
         alinhamento: alinhamento,
+        alto: altura(pos?.$1 ?? 0),
       );
     }
 
@@ -1354,6 +1495,7 @@ class _PlanilhaViewState extends State<PlanilhaView> {
               onChanged: (v) => _definirCelula(l, c, textoDaCaixa(v == true))),
           contorno: contorno,
           alinhamento: Alignment.center,
+          alto: altura(l),
         );
       }
       if ((tipo.tipo == 'lista' || tipo.tipo == 'pesquisa') && selecionada) {
@@ -1370,6 +1512,31 @@ class _PlanilhaViewState extends State<PlanilhaView> {
                   size: 18, color: GridColors.primary),
             ]),
             contorno: contorno,
+            alto: altura(l),
+          ),
+        );
+      }
+      // lista: cada opcao vira etiqueta colorida, como no Canva; a cor segue a ordem da opcao na coluna
+      if (tipo.tipo == 'lista' && texto.trim().isNotEmpty) {
+        final i = tipo.opcoes.indexOf(texto);
+        final cor = _corHex(_paletaCores[1 + (i < 0 ? texto.hashCode.abs() : i) % (_paletaCores.length - 1)].$2);
+        return GestureDetector(
+          key: ValueKey(ref),
+          behavior: HitTestBehavior.opaque,
+          onTap: () => _selecionar(l, c),
+          child: caixa(
+            _largura(c),
+            Container(
+              key: ValueKey('etiqueta-$ref'),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+              decoration: BoxDecoration(color: cor.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(12)),
+              child: Text(texto,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 12, color: cor, fontWeight: FontWeight.w600)),
+            ),
+            fundo: l.isOdd ? GridColors.surfaceMuted : null,
+            alto: altura(l),
           ),
         );
       }
@@ -1401,22 +1568,25 @@ class _PlanilhaViewState extends State<PlanilhaView> {
                 thumbVisibility: true,
                 child: ListView.builder(
                 controller: _rolagemV,
-                itemExtent: _alturaLinha,
                 itemCount: linhas,
-                itemBuilder: (_, l) => Row(children: [
-                  titulo(_larguraIndice, '${l + 1}', l == _linha),
+                itemBuilder: (_, l) => SizedBox(
+                  height: altura(l),
+                  child: Row(children: [
+                  titulo(_larguraIndice, '${l + 1}', l == _linha, alto: altura(l)),
                   for (var c = 0; c < colunas; c++)
-                    if (tipada(l, c) case final Widget especial)
+                    if (mescladas.contains(endereco(l, c)))
+                      const SizedBox.shrink()
+                    else if (tipada(l, c) case final Widget especial)
                       especial
                     else if (l == _linha && c == _coluna)
                       caixa(
-                        _largura(c),
+                        larguraMesclada(l, c),
                         TextField(
                           key: ValueKey('editor-${endereco(l, c)}'),
                           controller: _celula,
                           readOnly: _bloqueada(c),
                           autofocus: true,
-                          style: TextStyle(fontSize: 13, color: _tinta),
+                          style: _estiloTexto(_estilos[endereco(l, c)] ?? const EstiloCelula(), cor: _tinta),
                           onChanged: (v) {
                             _barra.text = v;
                             _editar(v);
@@ -1433,6 +1603,7 @@ class _PlanilhaViewState extends State<PlanilhaView> {
                           ),
                         ),
                         contorno: Border.all(color: GridColors.primary, width: 2),
+                        alto: altura(l),
                       )
                     else
                       GestureDetector(
@@ -1442,6 +1613,7 @@ class _PlanilhaViewState extends State<PlanilhaView> {
                         child: valor(endereco(l, c)),
                       ),
                 ]),
+                ),
               ),
               ),
             ),
