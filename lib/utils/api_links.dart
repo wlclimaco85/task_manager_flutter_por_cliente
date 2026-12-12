@@ -184,6 +184,9 @@ class ApiLinks {
     'WINDOWS_DOWNLOAD_URL',
     defaultValue: '',
   );
+  /// Videos demonstrativos da pagina inicial (servidos em static/videos do backend).
+  static String videoUrl(String arquivo) => '$_baseUrlNew/videos/$arquivo.mp4';
+
   static String get windowsDownloadUrl => _windowsDownloadUrl.isNotEmpty
       ? _windowsDownloadUrl
       : '$_baseUrlNew/api/downloads/windows';

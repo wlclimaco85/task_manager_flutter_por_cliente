@@ -19,6 +19,7 @@ import '../../widgets/brand_logo.dart';
 import '../services/network_caller.dart';
 import 'email_verification_screeen.dart';
 import 'login_modulos_vitrine.dart';
+import 'login_videos_strip.dart';
 import 'solicitacao_acesso_screen.dart';
 
 /// Tela de Login oficial do App Conta Própria (SaaS B2B Gestão Direta).
@@ -161,6 +162,11 @@ class _LoginScreenState extends State<LoginScreen> {
                     isDesktop ? _buildDesktopLayout() : _buildMobileLayout(),
                     const SizedBox(height: 28),
                     LoginModulosVitrine(maxWidth: isDesktop ? 1000 : 440),
+                    const SizedBox(height: 20),
+                    ConstrainedBox(
+                      constraints: BoxConstraints(maxWidth: isDesktop ? 1000 : 440),
+                      child: const LoginVideosStrip(),
+                    ),
                   ],
                 ),
               ),
