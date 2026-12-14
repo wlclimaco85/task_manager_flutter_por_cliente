@@ -13,6 +13,19 @@ void main() {
     }
   });
 
+  testWidgets('com width conhecida nao quebra dentro de IntrinsicHeight (vitrine desktop)',
+      (tester) async {
+    await tester.pumpWidget(const MaterialApp(
+        home: Scaffold(
+            body: SingleChildScrollView(
+                child: IntrinsicHeight(
+                    child: Row(children: [
+      Expanded(child: LoginVideosStrip(width: 600)),
+    ]))))));
+    expect(tester.takeException(), isNull);
+    expect(find.text('Régua de cobrança'), findsOneWidget);
+  });
+
   test('videoUrl aponta para /videos/<arquivo>.mp4', () {
     expect(ApiLinks.videoUrl('nfe_saida'), endsWith('/videos/nfe_saida.mp4'));
   });

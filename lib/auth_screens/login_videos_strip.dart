@@ -16,7 +16,10 @@ class _LoginVideo {
 /// copiar o .mp4 para `AppAcademia/src/main/resources/static/videos/` e incluir
 /// uma linha em [_videos]. Cores vem so dos tokens do proprio app (GridColors).
 class LoginVideosStrip extends StatelessWidget {
-  const LoginVideosStrip({super.key});
+  /// Largura conhecida (desktop, dentro de IntrinsicHeight): LayoutBuilder nao
+  /// suporta altura intrinseca e derrubava a vitrine inteira.
+  final double? width;
+  const LoginVideosStrip({super.key, this.width});
 
   static const List<_LoginVideo> _videos = [
     _LoginVideo('tour_todas_as_telas', 'Tour pelo sistema', '3:28'),
@@ -55,19 +58,24 @@ class LoginVideosStrip extends StatelessWidget {
               letterSpacing: 0.2),
         ),
         const SizedBox(height: 4),
-        LayoutBuilder(builder: (context, c) {
-          final cols = c.maxWidth >= 560 ? 4 : 2;
-          const gap = 6.0;
-          final w = (c.maxWidth - gap * (cols - 1)) / cols;
-          return Wrap(
-            spacing: gap,
-            runSpacing: gap,
-            children: [
-              for (final v in _videos)
-                SizedBox(width: w, child: _VideoCard(video: v, onTap: () => _abrir(context, v))),
-            ],
-          );
-        }),
+        if (width != null)
+          _grade(context, width!)
+        else
+          LayoutBuilder(builder: (context, c) => _grade(context, c.maxWidth)),
+      ],
+    );
+  }
+
+  Widget _grade(BuildContext context, double maxWidth) {
+    final cols = maxWidth >= 560 ? 4 : 2;
+    const gap = 6.0;
+    final w = (maxWidth - gap * (cols - 1)) / cols;
+    return Wrap(
+      spacing: gap,
+      runSpacing: gap,
+      children: [
+        for (final v in _videos)
+          SizedBox(width: w, child: _VideoCard(video: v, onTap: () => _abrir(context, v))),
       ],
     );
   }
