@@ -672,7 +672,7 @@ class _State extends State<NfeSankhyaDetailScreen> {
           '${ApiLinks.allCentrosCusto}?tamanho=100${empId != null ? '&empId=$empId' : ''}',
           (d) => setState(() => _centrosCusto = d)),
       _loadList(
-          '${ApiLinks.baseUrl}/api/produto-contabil?tamanho=500${empId != null ? '&empId=$empId' : ''}${parcId != null ? '&parceiroId=$parcId' : ''}&isServico=false',
+          '${ApiLinks.baseUrl}/api/produto-contabil?tamanho=500${empId != null ? '&empId=$empId' : ''}${login?.parceiro?.id != null ? '&parceiroId=${login!.parceiro!.id}' : ''}&isServico=false',
           (d) => setState(() => _produtos = d)),
       _loadList(
           '${ApiLinks.baseUrl}/api/nfe-serie?tamanho=100${empId != null ? '&empId=$empId' : ''}${parcId != null ? '&parceiroId=$parcId' : ''}',
@@ -3145,7 +3145,7 @@ class _State extends State<NfeSankhyaDetailScreen> {
     final parcId = login?.parceiro?.id?.toString() ?? _parceiroId;
     final empId = login?.empresa?.id?.toString() ?? _empresaId;
     await _loadList(
-      '${ApiLinks.baseUrl}/api/produto-contabil?tamanho=500${empId != null ? '&empId=$empId' : ''}${parcId != null ? '&parceiroId=$parcId' : ''}&isServico=false',
+      '${ApiLinks.baseUrl}/api/produto-contabil?tamanho=500${empId != null ? '&empId=$empId' : ''}${login?.parceiro?.id != null ? '&parceiroId=${login!.parceiro!.id}' : ''}&isServico=false',
       (d) => setState(() => _produtos = d),
     );
   }
