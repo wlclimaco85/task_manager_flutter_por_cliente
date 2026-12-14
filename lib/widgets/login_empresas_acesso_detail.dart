@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/empresa_acesso_model.dart';
+import '../models/parceiro_acesso_model.dart';
 import '../services/login_empresa_acesso_service.dart';
 
 typedef LoginAcessosLoader = Future<List<EmpresaAcesso>> Function(int loginId);
@@ -8,6 +9,7 @@ typedef LoginAcessoSolicitante = Future<bool> Function(
   int loginId,
   int empresaId,
 );
+typedef LoginParceirosLoader = Future<List<ParceiroAcesso>> Function(int loginId);
 typedef LoginFiliaisLiberador = Future<int?> Function(int loginId);
 typedef EmpresasDropdownLoader = Future<List<Map<String, dynamic>>> Function(
   int loginId,
@@ -19,6 +21,7 @@ class LoginEmpresasAcessoDetail extends StatefulWidget {
   final LoginAcessosLoader carregarAcessos;
   final LoginAcessoSolicitante solicitarAcesso;
   final LoginFiliaisLiberador liberarFiliais;
+  final LoginParceirosLoader carregarParceiros;
   final EmpresasDropdownLoader carregarEmpresas;
 
   const LoginEmpresasAcessoDetail({
@@ -28,10 +31,12 @@ class LoginEmpresasAcessoDetail extends StatefulWidget {
     LoginAcessosLoader? carregarAcessos,
     LoginAcessoSolicitante? solicitarAcesso,
     LoginFiliaisLiberador? liberarFiliais,
+    LoginParceirosLoader? carregarParceiros,
     EmpresasDropdownLoader? carregarEmpresas,
   })  : carregarAcessos = carregarAcessos ?? _carregarAcessosDefault,
         solicitarAcesso = solicitarAcesso ?? _solicitarAcessoDefault,
         liberarFiliais = liberarFiliais ?? _liberarFiliaisDefault,
+        carregarParceiros = carregarParceiros ?? _carregarParceirosDefault,
         carregarEmpresas = carregarEmpresas ?? _carregarEmpresasDefault;
 
   static Future<List<EmpresaAcesso>> _carregarAcessosDefault(int loginId) {
@@ -41,6 +46,10 @@ class LoginEmpresasAcessoDetail extends StatefulWidget {
   static Future<bool> _solicitarAcessoDefault(int loginId, int empresaId) {
     return LoginEmpresaAcessoService()
         .solicitarAcessoParaLogin(loginId, empresaId);
+  }
+
+  static Future<List<ParceiroAcesso>> _carregarParceirosDefault(int loginId) {
+    return LoginEmpresaAcessoService().listarParceirosDoLogin(loginId);
   }
 
   static Future<int?> _liberarFiliaisDefault(int loginId) {
@@ -62,6 +71,7 @@ class LoginEmpresasAcessoDetail extends StatefulWidget {
 class _LoginEmpresasAcessoDetailState extends State<LoginEmpresasAcessoDetail> {
   late Future<void> _future;
   List<EmpresaAcesso> _acessos = [];
+  List<ParceiroAcesso> _parceiros = [];
   List<Map<String, dynamic>> _empresas = [];
   int? _empresaSelecionada;
   bool _salvando = false;
@@ -78,12 +88,15 @@ class _LoginEmpresasAcessoDetailState extends State<LoginEmpresasAcessoDetail> {
     if (loginId == null || loginId <= 0) {
       _acessos = [];
       _empresas = [];
+      _parceiros = [];
       return;
     }
     final result = await Future.wait([
       widget.carregarAcessos(loginId),
       widget.carregarEmpresas(loginId),
+      widget.carregarParceiros(loginId),
     ]);
+    _parceiros = result[2] as List<ParceiroAcesso>;
     _acessos = result[0] as List<EmpresaAcesso>;
     final empresasComAcesso = _acessos.map((a) => a.empresaId).toSet();
     _empresas = (result[1] as List<Map<String, dynamic>>).where((empresa) {
@@ -187,6 +200,17 @@ class _LoginEmpresasAcessoDetailState extends State<LoginEmpresasAcessoDetail> {
               ),
             ),
             const SizedBox(height: 16),
+            if (_parceiros.length > 1) ...[
+              Text(
+                'Parceiros com acesso (matriz e filiais)',
+                style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+              ),
+              const SizedBox(height: 8),
+              for (final p in _parceiros) _buildParceiroTile(p),
+              const SizedBox(height: 20),
+            ],
             if (_acessos.isEmpty)
               const Text('Nenhuma empresa solicitada para este login.'),
             for (final acesso in _acessos) _buildAcessoTile(acesso),
@@ -264,6 +288,31 @@ class _LoginEmpresasAcessoDetailState extends State<LoginEmpresasAcessoDetail> {
           ],
         );
       },
+    );
+  }
+
+  Widget _buildParceiroTile(ParceiroAcesso p) {
+    return Container(
+      key: Key('login-parceiro-acesso-${p.parceiroId}'),
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        border: Border.all(color: const Color(0xFFD7E2DA)),
+        borderRadius: BorderRadius.circular(6),
+        color: Colors.white,
+      ),
+      child: Row(
+        children: [
+          Icon(p.ehFilial ? Icons.store_outlined : Icons.business, size: 18),
+          const SizedBox(width: 10),
+          Expanded(child: Text(p.nome, overflow: TextOverflow.ellipsis)),
+          Text(p.ehFilial ? 'Filial' : 'Matriz'),
+          if (p.ativo) ...[
+            const SizedBox(width: 8),
+            const Chip(label: Text('Ativo'), visualDensity: VisualDensity.compact),
+          ],
+        ],
+      ),
     );
   }
 

@@ -124,6 +124,7 @@ import '../../utils/api_links.dart';
 import '../../utils/tenant_context.dart';
 import '../../utils/menu_config.dart';
 import '../../widgets/app_sidebar.dart';
+import '../../widgets/parceiro_selecao_dialog.dart';
 import '../../widgets/internal_tab_strip.dart';
 import '../../models/open_tab.dart';
 import './alvara_grid_screen.dart';
@@ -234,6 +235,23 @@ class _WebBottomNavBarScreenState extends State<WebBottomNavBarScreen> {
       _openInitialTab();
     });
     _startPeriodicFetch();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!AuthUtility.parceiroEscolhidoNaSessao) {
+        AuthUtility.parceiroEscolhidoNaSessao = true;
+        _trocarParceiro(obrigatorio: true);
+      }
+    });
+  }
+
+  /// Escolha/troca do parceiro (matriz/filial) do login; recarrega as telas ao trocar.
+  Future<void> _trocarParceiro({bool obrigatorio = false}) async {
+    final trocou = await mostrarSelecaoParceiro(context, obrigatorio: obrigatorio);
+    if (!trocou || !mounted) return;
+    Navigator.pushAndRemoveUntil(
+      context,
+      MaterialPageRoute(builder: (_) => const WebBottomNavBarScreen()),
+      (route) => false,
+    );
   }
 
   // ── Gerenciamento de abas internas ───────────────────────────────────────
@@ -1127,6 +1145,7 @@ class _WebBottomNavBarScreenState extends State<WebBottomNavBarScreen> {
               showNotificationDropdown(context, box.localToGlobal(Offset.zero));
             },
             onLogout: _handleLogout,
+            onTrocarParceiro: _trocarParceiro,
             userName: userName,
             userEmail: AuthUtility.userInfo?.data?.codDadosPessoal?.email ??
                 AuthUtility.userInfo?.login?.email ??

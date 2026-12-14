@@ -6,6 +6,7 @@ import '../utils/grid_colors.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import '../models/auth_utility.dart';
 import '../services/favorites_service.dart';
+import '../services/login_empresa_acesso_service.dart';
 import '../services/permission_service.dart';
 import '../utils/menu_config.dart';
 import '../utils/security_matrix.dart';
@@ -21,6 +22,8 @@ class AppSidebar extends StatefulWidget {
   final int unreadAlerts;
   final VoidCallback onNotificationTap;
   final VoidCallback onLogout;
+  /// Abre a troca de parceiro (matriz/filiais); o icone so aparece se o login tem mais de um.
+  final VoidCallback? onTrocarParceiro;
   final String userName;
   final String userEmail;
 
@@ -33,6 +36,7 @@ class AppSidebar extends StatefulWidget {
     required this.unreadAlerts,
     required this.onNotificationTap,
     required this.onLogout,
+    this.onTrocarParceiro,
     required this.userName,
     required this.userEmail,
   });
@@ -110,6 +114,7 @@ class _AppSidebarState extends State<AppSidebar> {
   @override
   void initState() {
     super.initState();
+    _carregarGrupoParceiros();
     _computeAllowed();
     _applyDefaultExpansion();
     _loadFavorites();
@@ -117,6 +122,20 @@ class _AppSidebarState extends State<AppSidebar> {
       if (mounted && !_disposed) setState(() => _searchQuery = _searchCtrl.text);
     });
   }
+
+  bool _temGrupoParceiros = false;
+
+  Future<void> _carregarGrupoParceiros() async {
+    if (widget.onTrocarParceiro == null) return;
+    final lista = await LoginEmpresaAcessoService().listarMeusParceiros();
+    if (mounted && !_disposed && lista.length > 1) {
+      setState(() => _temGrupoParceiros = true);
+    }
+  }
+
+  Widget? _trocarParceiroBtn() => _temGrupoParceiros && widget.onTrocarParceiro != null
+      ? _iconBtn(Icons.swap_horiz, _textMuted, widget.onTrocarParceiro!)
+      : null;
 
   @override
   void didUpdateWidget(covariant AppSidebar oldWidget) {
@@ -352,6 +371,7 @@ class _AppSidebarState extends State<AppSidebar> {
             const SizedBox(height: 10),
             _buildUserAvatar(18),
             const SizedBox(height: 8),
+            if (_trocarParceiroBtn() != null) ...[_trocarParceiroBtn()!, const SizedBox(height: 4)],
             _iconBtn(
                 Icons.notifications,
                 widget.unreadAlerts > 0 ? _primary : _textMuted,
@@ -421,6 +441,7 @@ class _AppSidebarState extends State<AppSidebar> {
                   ],
                 ),
               ),
+              if (_trocarParceiroBtn() != null) ...[_trocarParceiroBtn()!, const SizedBox(width: 4)],
               _iconBtn(
                   Icons.notifications,
                   widget.unreadAlerts > 0 ? _primary : _textMuted,

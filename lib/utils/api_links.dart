@@ -143,6 +143,12 @@ class ApiLinks {
       '$_baseUrlNew/api/login/$loginId/empresas-acesso/empresas-disponiveis';
   static String loginEmpresasAcessoDoLoginSolicitar(int loginId) =>
       '$_baseUrlNew/api/login/$loginId/empresas-acesso/solicitar';
+  static String get loginMeusParceiros =>
+      '$_baseUrlNew/api/login/me/parceiros-acesso';
+  static String get loginParceiroAtivo =>
+      '$_baseUrlNew/api/login/me/parceiro-ativo';
+  static String loginParceirosDoLogin(int loginId) =>
+      '$_baseUrlNew/api/login/$loginId/parceiros-acesso';
   static String loginEmpresasAcessoLiberarFiliais(int loginId) =>
       '$_baseUrlNew/api/login/$loginId/empresas-acesso/liberar-filiais';
   static String get loginEmpresaAtiva =>

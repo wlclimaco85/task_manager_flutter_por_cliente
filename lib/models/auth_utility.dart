@@ -180,11 +180,15 @@ class AuthUtility {
     }
   }
 
+  /// Ja perguntou qual parceiro (matriz/filial) usar nesta sessao de login.
+  static bool parceiroEscolhidoNaSessao = false;
+
   static Future<void> clearUserInfo() async {
     SharedPreferences _sharedPreferences =
         await SharedPreferences.getInstance();
     await _sharedPreferences.remove("user_data");
     userInfo = null;
+    parceiroEscolhidoNaSessao = false;
     // Limpar permissões ao fazer logout
     PermissionService().clear();
     // Parar polling de notificações da sessão anterior

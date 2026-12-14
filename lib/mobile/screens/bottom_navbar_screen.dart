@@ -1,3 +1,4 @@
+import '../../widgets/parceiro_selecao_dialog.dart';
 import '../../widgets/dashboard_fiscal/dashboard_fiscal_screen.dart';
 import 'package:task_manager_flutter/services/permission_service.dart';
 import 'package:task_manager_flutter/utils/string_utils.dart';
@@ -731,6 +732,18 @@ class _BottomNavBarScreenState extends State<BottomNavBarScreen> {
     _fetchAlerts();
     _alertTimer = Timer.periodic(const Duration(minutes: 1), (_) {
       if (mounted) _fetchAlerts();
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (AuthUtility.parceiroEscolhidoNaSessao) return;
+      AuthUtility.parceiroEscolhidoNaSessao = true;
+      final trocou = await mostrarSelecaoParceiro(context, obrigatorio: true);
+      if (trocou && mounted) {
+        Navigator.pushAndRemoveUntil(
+          context,
+          MaterialPageRoute(builder: (_) => const BottomNavBarScreen()),
+          (route) => false,
+        );
+      }
     });
   }
 

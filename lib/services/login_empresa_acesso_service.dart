@@ -1,6 +1,7 @@
 import '../models/auth_utility.dart';
 import '../models/empresa_acesso_model.dart';
 import '../models/network_response.dart';
+import '../models/parceiro_acesso_model.dart';
 import '../models/parceiro_model.dart';
 import '../utils/api_links.dart';
 import 'network_caller.dart';
@@ -87,6 +88,48 @@ class LoginEmpresaAcessoService {
       {'empresaId': empresaId},
     );
     return response.isSuccess;
+  }
+
+  /// Parceiros (matriz + filiais) que o login logado pode assumir.
+  Future<List<ParceiroAcesso>> listarMeusParceiros() =>
+      _carregarParceiros(ApiLinks.loginMeusParceiros);
+
+  /// Mesma lista, para o login informado (aba Parceiros do detalhe do login).
+  Future<List<ParceiroAcesso>> listarParceirosDoLogin(int loginId) =>
+      _carregarParceiros(ApiLinks.loginParceirosDoLogin(loginId));
+
+  Future<List<ParceiroAcesso>> _carregarParceiros(String url) async {
+    try {
+      final response = await _networkCaller.getRequest(url);
+      if (!response.isSuccess) return [];
+      return _parseParceiros(response.body);
+    } catch (_) {
+      return [];
+    }
+  }
+
+  List<ParceiroAcesso> _parseParceiros(dynamic body) => _parseRawList(body)
+      .whereType<Map>()
+      .map((e) => ParceiroAcesso.fromJson(Map<String, dynamic>.from(e)))
+      .toList();
+
+  /// Troca o parceiro ativo (matriz/filial) e atualiza o contexto local.
+  Future<bool> trocarParceiroAtivo(int parceiroId) async {
+    final response = await _networkCaller.putRequest(
+      ApiLinks.loginParceiroAtivo,
+      {'parceiroId': parceiroId},
+    );
+    if (!response.isSuccess) return false;
+    final ativo = _parseParceiros(response.body).where((p) => p.ativo);
+    final empresa = AuthUtility.userInfo?.login?.empresa;
+    if (ativo.isNotEmpty && empresa != null) {
+      final p = ativo.first;
+      await AuthUtility.atualizarContextoAtivo(
+        empresa,
+        Parceiro(id: p.parceiroId, nome: p.nome, cpf: p.cpfCnpj, empresa: empresa),
+      );
+    }
+    return true;
   }
 
   /// Libera ao login da matriz as empresas das filiais do grupo (acesso ja aprovado).

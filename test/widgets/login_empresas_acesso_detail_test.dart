@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:task_manager_flutter/models/parceiro_acesso_model.dart';
 import 'package:task_manager_flutter/widgets/login_empresas_acesso_detail.dart';
 
 void main() {
@@ -57,5 +58,33 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Nao foi possivel liberar as filiais deste login.'), findsOneWidget);
+  });
+
+  testWidgets('aba mostra matriz e filiais com acesso quando ha mais de um parceiro',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: LoginEmpresasAcessoDetail(
+            loginId: 7,
+            loginTemParceiro: true,
+            carregarAcessos: (loginId) async => [],
+            carregarEmpresas: (loginId) async => [],
+            carregarParceiros: (loginId) async => const [
+              ParceiroAcesso(
+                  parceiroId: 1, nome: 'MATRIZ TESTE', tipoEstabelecimento: 'MATRIZ', ativo: true),
+              ParceiroAcesso(
+                  parceiroId: 2, nome: 'FILIAL TESTE', tipoEstabelecimento: 'FILIAL'),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Parceiros com acesso (matriz e filiais)'), findsOneWidget);
+    expect(find.byKey(const Key('login-parceiro-acesso-1')), findsOneWidget);
+    expect(find.byKey(const Key('login-parceiro-acesso-2')), findsOneWidget);
+    expect(find.text('Filial'), findsOneWidget);
   });
 }
