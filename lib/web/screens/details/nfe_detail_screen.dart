@@ -581,7 +581,18 @@ class _State extends State<NfeSankhyaDetailScreen> {
       // o backend grava o parceiro da sessao em NF-e criada na tela: ai o "parceiro" e' o proprio tenant, nao o comprador
       final parceiroMapId = (parceiroMap is Map ? parceiroMap['id'] : parceiroMap)?.toString();
       final parceiroEhOTenant = sessParcId != null && parceiroMapId == sessParcId;
-      if (parceiroMap != null && !parceiroEhOTenant) {
+      // MASTER (sem parceiro na sessao) criando NF-e na tela: sem chave, o parceiro escolhido e' o parceiro mesmo, nao o comprador.
+      final criadaNaTelaSemSessao =
+          sessParcId == null && (i['chave']?.toString() ?? '').trim().isEmpty;
+      if (criadaNaTelaSemSessao && parceiroMap != null) {
+        _parceiroId = parceiroMapId;
+        _parceiroNome =
+            (parceiroMap is Map ? parceiroMap['nome'] : null)?.toString();
+        _destinatarioId =
+            (destMap is Map ? destMap['id'] : destMap)?.toString();
+        _destinatarioNome =
+            (destMap is Map ? destMap['nome'] : null)?.toString();
+      } else if (parceiroMap != null && !parceiroEhOTenant) {
         // Imported Saída: Buyer is parceiro, Tenant is destinatario
         _destinatarioId =
             (parceiroMap is Map ? parceiroMap['id'] : parceiroMap)?.toString();

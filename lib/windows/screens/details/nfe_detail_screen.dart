@@ -83,6 +83,18 @@ NfeDetailParceiroCampos nfeDetailParceirosSaida({
   // o backend grava o parceiro da sessao em NF-e criada na tela: ai o "parceiro" e' o proprio tenant, nao o comprador
   final parceiroEhOTenant =
       sessParcId != null && nfeDetailIdRef(parceiroMap) == sessParcId;
+  // MASTER (sem parceiro na sessao) criando NF-e na tela: nao ha chave e o parceiro escolhido e' o parceiro mesmo, nao o comprador.
+  final criadaNaTelaSemSessao =
+      sessParcId == null && (item['chave']?.toString() ?? '').trim().isEmpty;
+  if (criadaNaTelaSemSessao && parceiroMap != null) {
+    return NfeDetailParceiroCampos(
+      parceiroId: nfeDetailIdRef(parceiroMap),
+      parceiroNome:
+          (parceiroMap is Map ? parceiroMap['nome'] : null)?.toString(),
+      destinatarioId: nfeDetailIdRef(destMap),
+      destinatarioNome: (destMap is Map ? destMap['nome'] : null)?.toString(),
+    );
+  }
   if (parceiroMap != null && !parceiroEhOTenant) {
     return NfeDetailParceiroCampos(
       parceiroId: sessParcId ?? nfeDetailIdRef(destMap),
