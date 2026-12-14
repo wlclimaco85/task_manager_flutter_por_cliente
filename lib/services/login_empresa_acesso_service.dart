@@ -89,6 +89,17 @@ class LoginEmpresaAcessoService {
     return response.isSuccess;
   }
 
+  /// Libera ao login da matriz as empresas das filiais do grupo (acesso ja aprovado).
+  /// Devolve quantas empresas foram liberadas, ou null em caso de falha.
+  Future<int?> liberarFiliaisDoLogin(int loginId) async {
+    final response = await _networkCaller.postRequest(
+      ApiLinks.loginEmpresasAcessoLiberarFiliais(loginId),
+      {},
+    );
+    if (!response.isSuccess) return null;
+    return _parseRawList(response.body).length;
+  }
+
   Future<List<EmpresaAcesso>> listarPendentes({int? empresaId}) async {
     final url = empresaId == null
         ? ApiLinks.loginEmpresaAcessoPendentes

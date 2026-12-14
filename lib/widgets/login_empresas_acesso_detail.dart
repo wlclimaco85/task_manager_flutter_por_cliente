@@ -8,6 +8,7 @@ typedef LoginAcessoSolicitante = Future<bool> Function(
   int loginId,
   int empresaId,
 );
+typedef LoginFiliaisLiberador = Future<int?> Function(int loginId);
 typedef EmpresasDropdownLoader = Future<List<Map<String, dynamic>>> Function(
   int loginId,
 );
@@ -17,6 +18,7 @@ class LoginEmpresasAcessoDetail extends StatefulWidget {
   final bool loginTemParceiro;
   final LoginAcessosLoader carregarAcessos;
   final LoginAcessoSolicitante solicitarAcesso;
+  final LoginFiliaisLiberador liberarFiliais;
   final EmpresasDropdownLoader carregarEmpresas;
 
   const LoginEmpresasAcessoDetail({
@@ -25,9 +27,11 @@ class LoginEmpresasAcessoDetail extends StatefulWidget {
     required this.loginTemParceiro,
     LoginAcessosLoader? carregarAcessos,
     LoginAcessoSolicitante? solicitarAcesso,
+    LoginFiliaisLiberador? liberarFiliais,
     EmpresasDropdownLoader? carregarEmpresas,
   })  : carregarAcessos = carregarAcessos ?? _carregarAcessosDefault,
         solicitarAcesso = solicitarAcesso ?? _solicitarAcessoDefault,
+        liberarFiliais = liberarFiliais ?? _liberarFiliaisDefault,
         carregarEmpresas = carregarEmpresas ?? _carregarEmpresasDefault;
 
   static Future<List<EmpresaAcesso>> _carregarAcessosDefault(int loginId) {
@@ -37,6 +41,10 @@ class LoginEmpresasAcessoDetail extends StatefulWidget {
   static Future<bool> _solicitarAcessoDefault(int loginId, int empresaId) {
     return LoginEmpresaAcessoService()
         .solicitarAcessoParaLogin(loginId, empresaId);
+  }
+
+  static Future<int?> _liberarFiliaisDefault(int loginId) {
+    return LoginEmpresaAcessoService().liberarFiliaisDoLogin(loginId);
   }
 
   static Future<List<Map<String, dynamic>>> _carregarEmpresasDefault(
@@ -113,6 +121,33 @@ class _LoginEmpresasAcessoDetailState extends State<LoginEmpresasAcessoDetail> {
       });
       return;
     }
+    setState(() {
+      _future = _carregar();
+      _salvando = false;
+    });
+  }
+
+  Future<void> _liberarFiliais() async {
+    final loginId = widget.loginId;
+    if (loginId == null || _salvando) return;
+    setState(() {
+      _salvando = true;
+      _erro = null;
+    });
+    final total = await widget.liberarFiliais(loginId);
+    if (!mounted) return;
+    if (total == null) {
+      setState(() {
+        _salvando = false;
+        _erro = 'Nao foi possivel liberar as filiais deste login.';
+      });
+      return;
+    }
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(total == 0
+          ? 'Nenhuma filial com empresa diferente para liberar.'
+          : '$total empresa(s) de filiais liberada(s).'),
+    ));
     setState(() {
       _future = _carregar();
       _salvando = false;
@@ -213,6 +248,12 @@ class _LoginEmpresasAcessoDetailState extends State<LoginEmpresasAcessoDetail> {
                         )
                       : const Icon(Icons.add_business),
                   label: const Text('Solicitar acesso a outra empresa'),
+                ),
+                OutlinedButton.icon(
+                  key: const Key('login-empresa-acesso-liberar-filiais'),
+                  onPressed: _salvando ? null : _liberarFiliais,
+                  icon: const Icon(Icons.account_tree_outlined),
+                  label: const Text('Liberar filiais'),
                 ),
               ],
             ),
