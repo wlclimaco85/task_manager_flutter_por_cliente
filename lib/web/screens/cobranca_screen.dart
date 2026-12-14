@@ -178,15 +178,21 @@ class _CobrancaScreenState extends State<CobrancaScreen> {
                   tooltip: GridTexts.executeRule,
                   onPressed: _executandoRegua ? null : _executarRegua,
                 ),
-                const TabBar(
-                  labelColor: Colors.white,
-                  unselectedLabelColor: Colors.white70,
-                  indicatorColor: Colors.white,
-                  tabs: [
-                    Tab(text: 'Vencidos'),
-                    Tab(text: 'Ações'),
-                    Tab(text: 'Régua'),
-                  ],
+                // TabBar sem largura limitada dentro do Row derrubava a tela inteira (assert de box.dart).
+                Flexible(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 360),
+                    child: TabBar(
+                      labelColor: Colors.white,
+                      unselectedLabelColor: Colors.white70,
+                      indicatorColor: Colors.white,
+                      tabs: [
+                        Tab(text: 'Vencidos'),
+                        Tab(text: 'Ações'),
+                        Tab(text: 'Régua'),
+                      ],
+                    ),
+                  ),
                 ),
               ],
             ),
