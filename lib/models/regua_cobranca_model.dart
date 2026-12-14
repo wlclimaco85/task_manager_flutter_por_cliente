@@ -158,6 +158,8 @@ class CobrancaRegua {
     this.destinatario,
     this.tentativas,
     this.ultimoErro,
+    this.entregueEm,
+    this.lidaEm,
   });
 
   final int id;
@@ -172,6 +174,8 @@ class CobrancaRegua {
   final String? destinatario;
   final int? tentativas;
   final String? ultimoErro;
+  final DateTime? entregueEm;
+  final DateTime? lidaEm;
 
   factory CobrancaRegua.fromJson(Map<String, dynamic> json) {
     final cliente = json['cliente'];
@@ -198,6 +202,8 @@ class CobrancaRegua {
       destinatario: json['destinatario']?.toString(),
       tentativas: _asInt(json['tentativas']),
       ultimoErro: json['ultimoErro']?.toString(),
+      entregueEm: _asDate(json['entregueEm']),
+      lidaEm: _asDate(json['lidaEm']),
     );
   }
 }

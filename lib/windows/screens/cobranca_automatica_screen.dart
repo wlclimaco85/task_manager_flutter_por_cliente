@@ -326,6 +326,7 @@ class _CobrancaAutomaticaScreenState extends State<CobrancaAutomaticaScreen>
                     DataColumn(label: Text('Execução')),
                     DataColumn(label: Text('Canal')),
                     DataColumn(label: Text('Status')),
+                    DataColumn(label: Text('Leitura')),
                     DataColumn(label: Text('Resultado')),
                     if (fila) DataColumn(label: Text('Ação')),
                   ]
@@ -343,6 +344,7 @@ class _CobrancaAutomaticaScreenState extends State<CobrancaAutomaticaScreen>
                   DataCell(Text(_dataHora(item.executadaEm))),
                   DataCell(Text(item.canal?.label ?? item.etapa ?? '-')),
                   DataCell(_Status(texto: item.status)),
+                  DataCell(Text(_leitura(item))),
                   DataCell(Text(item.resultado ?? '-')),
                   if (fila)
                     DataCell(TextButton(
@@ -663,6 +665,13 @@ String _moeda(double valor) =>
 String _data(DateTime? data) => data == null
     ? '-'
     : '${data.day.toString().padLeft(2, '0')}/${data.month.toString().padLeft(2, '0')}/${data.year}';
+/// Rastreio de leitura vindo do webhook do provedor (WhatsApp/SMS).
+String _leitura(CobrancaRegua item) {
+  if (item.lidaEm != null) return 'Lida ${_dataHora(item.lidaEm)}';
+  if (item.entregueEm != null) return 'Entregue ${_dataHora(item.entregueEm)}';
+  return '-';
+}
+
 String _dataHora(DateTime? data) => data == null
     ? '-'
     : '${_data(data)} ${data.hour.toString().padLeft(2, '0')}:${data.minute.toString().padLeft(2, '0')}';
