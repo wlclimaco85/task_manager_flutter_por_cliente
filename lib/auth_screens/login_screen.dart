@@ -19,6 +19,7 @@ import '../../widgets/brand_logo.dart';
 import '../services/network_caller.dart';
 import 'email_verification_screeen.dart';
 import 'login_modulos_vitrine.dart';
+import 'login_landing_sections.dart';
 import 'login_videos_strip.dart';
 import 'solicitacao_acesso_screen.dart';
 
@@ -40,10 +41,22 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _obscurePassword = true;
   String _loginStepMessage = 'Autenticando credenciais...';
 
+  final _scroll = ScrollController();
+
+  void _abrirCadastro() => Navigator.push(
+      context, MaterialPageRoute(builder: (_) => const SolicitacaoAcessoScreen()));
+
+  void _rolarAoTopo() {
+    if (!_scroll.hasClients) return;
+    _scroll.animateTo(0,
+        duration: const Duration(milliseconds: 400), curve: Curves.easeInOut);
+  }
+
   @override
   void dispose() {
     _emailController.dispose();
     _passwordController.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
@@ -132,6 +145,69 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
+  // Pagina em secoes (pedido 2026-12-14): card de login como hero, numeros,
+  // vitrine de modulos, videos, por que escolher e chamada final.
+  Widget _paginaEmSecoes(bool isDesktop) {
+    final compact = !isDesktop;
+    final palette = LoginLandingPalette(
+      fundo: GridColors.primaryDark,
+      fundoAlt: const Color(0xFF06231A),
+      destaque: GridColors.primary,
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(24, 32, 24, 32),
+          child: Center(
+              child: isDesktop ? _buildDesktopLayout() : _buildMobileLayout()),
+        ),
+        LoginNumerosFaixa(
+          palette: palette,
+          compact: compact,
+          itens: [
+            LoginNumero('${LoginModulosVitrine.inclusos.length}', 'módulos já inclusos'),
+            const LoginNumero('3', 'plataformas: Web, Windows e Android'),
+          ],
+        ),
+        LoginSecao(
+          fundo: palette.fundo,
+          compact: compact,
+          child: LoginModulosVitrine(maxWidth: 1200),
+        ),
+        LoginSecao(
+          fundo: palette.fundoAlt,
+          compact: compact,
+          child: const LoginVideosStrip(),
+        ),
+        LoginSecao(
+          fundo: palette.fundo,
+          compact: compact,
+          child: LoginPorQueEscolher(
+            palette: palette,
+            compact: compact,
+            titulo: 'Por que escolher o Prumo Contábil',
+            argumentos: const [
+        LoginArgumento(Icons.bolt_outlined, 'Direto ao ponto', 'Você mesmo controla caixa, contas a pagar e receber e emite suas notas.'),
+        LoginArgumento(Icons.devices_outlined, 'Onde você estiver', 'Use pelo navegador, no Windows ou no app Android.'),
+        LoginArgumento(Icons.spa_outlined, 'Sem complicação', 'Cadastros básicos, financeiro e vendas em uma tela leve.'),
+            ],
+          ),
+        ),
+        LoginChamadaFinal(
+          palette: LoginLandingPalette(
+              fundo: palette.fundoAlt, fundoAlt: palette.fundoAlt, destaque: palette.destaque),
+          compact: compact,
+          titulo: 'Comece agora',
+          subtitulo: 'Cadastre sua empresa e comece a organizar o seu negócio.',
+          rotuloPrimaria: 'Cadastre sua empresa',
+          onPrimaria: _abrirCadastro,
+          onEntrar: _rolarAoTopo,
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final size = MediaQuery.of(context).size;
@@ -153,23 +229,9 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
           ),
           SafeArea(
-            child: Center(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    isDesktop ? _buildDesktopLayout() : _buildMobileLayout(),
-                    const SizedBox(height: 28),
-                    LoginModulosVitrine(maxWidth: isDesktop ? 1000 : 440),
-                    const SizedBox(height: 20),
-                    ConstrainedBox(
-                      constraints: BoxConstraints(maxWidth: isDesktop ? 1000 : 440),
-                      child: const LoginVideosStrip(),
-                    ),
-                  ],
-                ),
-              ),
+            child: SingleChildScrollView(
+              controller: _scroll,
+              child: _paginaEmSecoes(isDesktop),
             ),
           ),
           if (_loginInProgress)
