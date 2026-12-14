@@ -23,6 +23,12 @@ void main() {
       }
     });
 
+    test('search por regua acha Cobranca Automatica', () {
+      for (final q in ['reg', 'regua', 'Régua de cobrança']) {
+        expect(MenuConfig.search(q).any((i) => i.id == 'cobranca_automatica'), isTrue, reason: q);
+      }
+    });
+
     test('search retorna lista vazia quando query é somente espaços', () {
       expect(MenuConfig.search('   '), isEmpty);
     });

@@ -1160,7 +1160,10 @@ class MenuConfig {
       final match = labelNorm.contains(q) ||
           idNorm.contains(q) ||
           ((m.id == 'nfe_serie' || m.id == 'nfse_serie') &&
-              (q.contains('serie') || q.contains('cadastro')));
+              (q.contains('serie') || q.contains('cadastro'))) ||
+          // A regua de cobranca mora em Cobranca Automatica: 'reg'/'regua' acha a tela.
+          (m.id == 'cobranca_automatica' &&
+              ((q.length >= 2 && 'regua'.startsWith(q)) || q.startsWith('regua')));
       if (match) {
         seen.add(m.id);
         results.add(m);
