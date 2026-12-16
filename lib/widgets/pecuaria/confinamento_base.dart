@@ -6,22 +6,20 @@ import '../pecuaria_telas.dart';
 import 'confinamento_modelo.dart';
 import 'pecuaria_kit.dart';
 
-/// O que toda tela do confinamento recebe: dados calculados e as acoes.
-class Ctx {
+/// Acoes comuns das telas de pecuaria: cadastro, confirmacao e avisos.
+class CtxBase {
   final BuildContext context;
-  final Confinamento c;
   final PecuariaService servico;
   final Future<void> Function() recarregar;
-  final void Function(String tela, [int? loteId]) irPara;
-  final int? loteSel;
 
-  /// Lotes ativos apos os filtros.
-  final List<Lote> lotes;
-  const Ctx(this.context, this.c, this.servico, this.recarregar, this.irPara,
-      this.lotes, this.loteSel);
+  /// chave do recurso -> caminho na API.
+  final Map<String, String> recursos;
+  final Map<String, List<Reg>> dados;
+  const CtxBase(this.context, this.servico, this.recarregar, this.recursos, this.dados);
 
+  List<Reg> lista(String chave) => dados[chave] ?? const [];
   Map<String, List<Reg>> get referencias => {
-        for (final e in recursosConfinamento.entries) e.value: c.lista(e.key),
+        for (final e in recursos.entries) e.value: lista(e.key),
       };
 
   void avisar(String? mensagem) {
@@ -45,10 +43,10 @@ class Ctx {
     if (salvou == true) await recarregar();
   }
 
-  /// Cadastro ou edicao no recurso (chave de [recursosConfinamento]).
+  /// Cadastro ou edicao no recurso (chave de [recursos]).
   Future<void> editar(String chave, String titulo, List<Campo> campos,
       [Reg? atual, Reg iniciais = const {}]) {
-    final caminho = recursosConfinamento[chave]!;
+    final caminho = recursos[chave]!;
     final pk = id(atual?['id']);
     return formulario(
         titulo,
@@ -77,7 +75,7 @@ class Ctx {
 
   Future<void> excluir(String chave, Reg r) async {
     if (!await confirmar('Excluir este registro?')) return;
-    avisar(await servico.excluir(recursosConfinamento[chave]!, id(r['id'])!));
+    avisar(await servico.excluir(recursos[chave]!, id(r['id'])!));
     await recarregar();
   }
 
@@ -95,6 +93,19 @@ class Ctx {
             icon: const Icon(Icons.delete_outline),
             onPressed: () => excluir(chave, r)),
       ];
+}
+
+/// O que toda tela do confinamento recebe: dados calculados e as acoes.
+class Ctx extends CtxBase {
+  final Confinamento c;
+  final void Function(String tela, [int? loteId]) irPara;
+  final int? loteSel;
+
+  /// Lotes ativos apos os filtros.
+  final List<Lote> lotes;
+  Ctx(BuildContext context, this.c, PecuariaService servico,
+      Future<void> Function() recarregar, this.irPara, this.lotes, this.loteSel)
+      : super(context, servico, recarregar, recursosConfinamento, c.dados);
 
   String codigoDoLote(dynamic pk) => c.lote(pk)?.codigo ?? '-';
 }

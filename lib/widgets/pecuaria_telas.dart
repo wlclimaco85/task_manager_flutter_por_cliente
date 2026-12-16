@@ -70,14 +70,8 @@ const _lote = Campo('loteId', 'Lote',
     tipo: Tipo.referencia, recurso: 'rebanho/lotes');
 const _local = Campo('localId', 'Local',
     tipo: Tipo.referencia, recurso: 'rebanho/locais');
-const _animal = Campo('animalId', 'Animal',
-    tipo: Tipo.referencia, recurso: 'rebanho/animais');
-const _data = Campo('data', 'Data (AAAA-MM-DD)',
-    tipo: Tipo.data, obrigatorio: true);
 const _quantidade = Campo('quantidade', 'Cabeças',
     tipo: Tipo.inteiro, obrigatorio: true);
-const _competencia =
-    Campo('competencia', 'Competência (AAAA-MM)', obrigatorio: true);
 
 const _fato = [
   _categoria,
@@ -163,89 +157,3 @@ String _estornoMovimento(Map<String, dynamic> r) =>
 bool _estornavel(Map<String, dynamic> r) =>
     r['estornoDeId'] == null && r['origem'] != 'NFE';
 
-const _abaSanidade = [
-  _data,
-  _lote,
-  _animal,
-  Campo('sintoma', 'Sintoma'),
-  Campo('diagnostico', 'Diagnóstico'),
-  Campo('medicamento', 'Medicamento'),
-  Campo('dose', 'Dose'),
-  Campo('custo', 'Custo', tipo: Tipo.decimal),
-  Campo('retorno', 'Retorno (AAAA-MM-DD)', tipo: Tipo.data),
-];
-
-const _camposCusto = [
-  _competencia,
-  _lote,
-  Campo('natureza', 'Natureza (ex.: Alimentação, Mão de obra)'),
-  Campo('descricao', 'Descrição', obrigatorio: true),
-  Campo('valor', 'Valor', tipo: Tipo.decimal, obrigatorio: true),
-];
-
-String _importarProducao(Map<String, dynamic> _) =>
-    'leite/producoes/importar';
-String _importarLaudos(Map<String, dynamic> _) => 'leite/laudos/importar';
-String _fechar(Map<String, dynamic> _) => 'leite/apuracao/fechar';
-String _reabrir(Map<String, dynamic> _) => 'leite/apuracao/reabrir';
-
-const abasLeite = [
-  Aba('Painel', 'leite/apuracao', consulta: true, filtros: [
-    _competencia,
-    Campo('produtoLeiteId', 'Produto leite (receita pela NF-e)',
-        tipo: Tipo.produto),
-    Campo('precoLitro', 'Simular preço do litro', tipo: Tipo.decimal),
-    Campo('variacaoAlimentacao', 'Simular alimentação (+/- %)',
-        tipo: Tipo.decimal),
-  ], topo: [
-    Acao('Fechar competência', _fechar, usaFiltros: true),
-    Acao('Reabrir', _reabrir, usaFiltros: true),
-  ]),
-  Aba('Produção', 'leite/producoes', campos: [
-    _data,
-    _lote,
-    _local,
-    Campo('periodo', 'Período',
-        tipo: Tipo.opcoes, opcoes: ['MANHA', 'TARDE', 'NOITE']),
-    Campo('litros', 'Litros', tipo: Tipo.decimal, obrigatorio: true),
-    Campo('vacas', 'Vacas ordenhadas', tipo: Tipo.inteiro),
-  ], topo: [
-    Acao('Importar CSV (data;litros;periodo;vacas)', _importarProducao,
-        csv: true),
-  ]),
-  Aba('Destinação', 'leite/destinacoes', campos: [
-    _data,
-    Campo('destino', 'Destino',
-        tipo: Tipo.opcoes,
-        obrigatorio: true,
-        opcoes: ['VENDA', 'BEZERROS', 'DESCARTE', 'CONSUMO']),
-    Campo('litros', 'Litros', tipo: Tipo.decimal, obrigatorio: true),
-  ]),
-  Aba('Conciliação', 'leite/conciliacao',
-      consulta: true, filtros: [_competencia]),
-  Aba('Grupos', 'leite/grupos', consulta: true, filtros: [_competencia]),
-  Aba('Lactações', 'leite/lactacoes', campos: [
-    Campo('animalId', 'Animal',
-        tipo: Tipo.referencia,
-        recurso: 'rebanho/animais',
-        obrigatorio: true),
-    Campo('numero', 'Lactação nº', tipo: Tipo.inteiro),
-    Campo('parto', 'Parto (AAAA-MM-DD)', tipo: Tipo.data, obrigatorio: true),
-    Campo('secagemPrevista', 'Secagem prevista (AAAA-MM-DD)', tipo: Tipo.data),
-    Campo('secagem', 'Secagem (AAAA-MM-DD)', tipo: Tipo.data),
-  ]),
-  Aba('Laudos', 'leite/laudos', campos: [
-    _data,
-    _local,
-    _animal,
-    Campo('gordura', 'Gordura (%)', tipo: Tipo.decimal),
-    Campo('proteina', 'Proteína (%)', tipo: Tipo.decimal),
-    Campo('ccs', 'CCS (mil/mL)', tipo: Tipo.inteiro),
-    Campo('cbt', 'CBT (mil/mL)', tipo: Tipo.inteiro),
-  ], topo: [
-    Acao('Importar CSV (data;ccs;cbt;gordura;proteina)', _importarLaudos,
-        csv: true),
-  ]),
-  Aba('Sanidade', 'leite/sanidade', campos: _abaSanidade),
-  Aba('Custos', 'leite/custos', campos: _camposCusto),
-];

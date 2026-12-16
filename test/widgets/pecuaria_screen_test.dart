@@ -101,11 +101,4 @@ void main() {
     expect(find.text('Estornar'), findsNothing);
   });
 
-  testWidgets('leite abre todas as abas sem estourar no celular',
-      (tester) async {
-    await _abrir(
-        tester, PecuariaScreen.leite(servico: _Falso()), 'Produção');
-    expect(find.textContaining('Importar CSV'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
 }

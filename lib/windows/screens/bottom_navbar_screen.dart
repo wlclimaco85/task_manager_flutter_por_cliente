@@ -1,5 +1,6 @@
 import '../../widgets/pecuaria_screen.dart';
 import '../../widgets/pecuaria/confinamento_screen.dart';
+import '../../widgets/pecuaria/leite_screen.dart';
 import '../../widgets/dashboard_fiscal/dashboard_fiscal_screen.dart';
 import 'dart:async';
 import 'dart:typed_data';
@@ -681,7 +682,7 @@ class _WindowsBottomNavBarScreenState extends State<WindowsBottomNavBarScreen> {
       const PlanilhaConstrutorView(), // 221: Construtor de Planilhas
       const PecuariaScreen.rebanho(), // 222: Rebanho
       const ConfinamentoScreen(), // 223: Confinamento
-      const PecuariaScreen.leite(), // 224: Pecuária Leiteira
+      const LeiteScreen(), // 224: Pecuária Leiteira
       ];
 
   String get userName {

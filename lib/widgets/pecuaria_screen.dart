@@ -37,7 +37,7 @@ const _rotulos = {
   'vacas': 'Vacas (média)',
 };
 
-/// Tela de pecuaria (rebanho ou leite), igual em Web, Windows e
+/// Tela de pecuaria (rebanho), igual em Web, Windows e
 /// Mobile. So usa cores do tema do app.
 class PecuariaScreen extends StatefulWidget {
   final List<Aba> abas;
@@ -45,7 +45,6 @@ class PecuariaScreen extends StatefulWidget {
   const PecuariaScreen({super.key, required this.abas, this.servico});
 
   const PecuariaScreen.rebanho({super.key, this.servico}) : abas = abasRebanho;
-  const PecuariaScreen.leite({super.key, this.servico}) : abas = abasLeite;
 
   @override
   State<PecuariaScreen> createState() => _PecuariaScreenState();
@@ -427,6 +426,7 @@ class FormularioPecuaria extends StatefulWidget {
   final PecuariaService servico;
   final Future<String?> Function(Map<String, dynamic>) enviar;
   const FormularioPecuaria({
+    super.key,
     required this.titulo,
     required this.campos,
     required this.referencias,
