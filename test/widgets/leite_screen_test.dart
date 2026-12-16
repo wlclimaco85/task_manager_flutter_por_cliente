@@ -48,13 +48,29 @@ Map<String, List<Map<String, dynamic>>> _dados() => {
     };
 
 class _Falso extends PecuariaService {
-  _Falso() {
+  _Falso([this.extras = const []]) {
     parceiroId = 7;
   }
+  final List<Map<String, dynamic>> extras;
+  final salvos = <(int?, Map<String, dynamic>)>[];
+  final excluidos = <int>[];
+
   @override
   Future<List<Map<String, dynamic>>> listar(String caminho,
           [Map<String, dynamic> parametros = const {}]) async =>
-      _dados()[caminho] ?? [];
+      [...?_dados()[caminho], if (caminho == 'leite/destinacoes') ...extras];
+
+  @override
+  Future<String?> salvar(String caminho, int? id, Map<String, dynamic> dados) async {
+    salvos.add((id, dados));
+    return null;
+  }
+
+  @override
+  Future<String?> excluir(String caminho, int id) async {
+    excluidos.add(id);
+    return null;
+  }
 }
 
 void main() {
@@ -98,4 +114,37 @@ void main() {
       }
     });
   }
+
+  testWidgets('destinacao do dia soma os lancamentos e exige o motivo do descarte', (tester) async {
+    tester.view.physicalSize = const Size(1400, 3000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final servico = _Falso([
+      {'id': 3, 'data': _dia, 'destino': 'VENDA', 'litros': 60},
+    ]);
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: LeiteScreen(servico: servico))));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('leite-destinacao')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byTooltip('Destinação do dia'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Destinação do dia'));
+    await tester.pumpAndSettle();
+    expect(find.text('150'), findsWidgets); // 90 + 60
+
+    // descarte sem motivo: nada e gravado
+    await tester.tap(find.text('Salvar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Informe o motivo do descarte.'), findsOneWidget);
+    expect(servico.salvos, isEmpty);
+
+    await tester.enterText(find.widgetWithText(TextFormField, 'Motivo do descarte'), 'Antibiótico');
+    await tester.enterText(find.widgetWithText(TextFormField, 'Leite comercializado (L)'), '200');
+    await tester.tap(find.text('Salvar'));
+    await tester.pumpAndSettle();
+    final venda = servico.salvos.firstWhere((s) => s.$2['destino'] == 'VENDA');
+    expect(venda.$1, 1);
+    expect('${venda.$2['litros']}', startsWith('200'));
+    expect(servico.excluidos, [3]);
+  });
 }

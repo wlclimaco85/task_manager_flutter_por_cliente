@@ -36,13 +36,22 @@ Map<String, List<Reg>> _dados() => {
     };
 
 class _Falso extends PecuariaService {
-  _Falso() {
+  _Falso([this.extras = const {}]) {
     parceiroId = 7;
   }
+  final Map<String, List<Reg>> extras;
+  final salvos = <Map<String, dynamic>>[];
+
   @override
   Future<List<Map<String, dynamic>>> listar(String caminho,
           [Map<String, dynamic> parametros = const {}]) async =>
-      _dados()[caminho] ?? [];
+      [...?_dados()[caminho], ...?extras[caminho]];
+
+  @override
+  Future<String?> salvar(String caminho, int? id, Map<String, dynamic> dados) async {
+    salvos.add(dados);
+    return null;
+  }
 }
 
 Confinamento _modelo() => Confinamento({
@@ -82,4 +91,34 @@ void main() {
       }
     });
   }
+
+  testWidgets('copia de composicao que passa de 100% nao grava nada', (tester) async {
+    tester.view.physicalSize = const Size(1400, 3000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final servico = _Falso({
+      'confinamento/dietas': [
+        {'id': 8, 'codigo': 'AD', 'versao': 1, 'descricao': 'Adaptação'},
+      ],
+      'confinamento/dieta-itens': [
+        {'id': 3, 'dietaId': 8, 'produtoId': 13, 'percentual': 40},
+      ],
+    });
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: ConfinamentoScreen(servico: servico))));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('confinamento-dietas')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Copiar composição de'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Copiar composição de'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.descendant(of: find.byType(AlertDialog), matching: find.byIcon(Icons.search)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.descendant(of: find.byType(Dialog).last, matching: find.textContaining('AD')).last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Salvar'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('passa de 100%'), findsOneWidget);
+    expect(servico.salvos, isEmpty);
+  });
 }

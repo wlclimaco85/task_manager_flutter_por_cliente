@@ -196,36 +196,41 @@ Future<void> _controleDoDia(CtxLeite x, [Reg inicial = const {}, List<Reg> antig
 
 /// Um lancamento unico grava um registro por destino preenchido.
 Future<void> _destinarDia(CtxLeite x, [String? dia, List<Reg> atuais = const []]) {
-  Reg? de(String destino) {
-    for (final r in atuais) {
-      if ('${r['destino']}' == destino) return r;
-    }
-    return null;
-  }
+  List<Reg> de(String destino) => atuais.where((r) => '${r['destino']}' == destino).toList();
 
   return x.formulario('Destinação do leite', camposDestinacaoDia, {
     'data': dia ?? x.hojeIso,
+    // Soma o dia: pode haver mais de um lancamento por destino.
     for (final d in destinos.keys)
-      if (de(d) != null) d: de(d)!['litros'],
-    'motivo': de('DESCARTE')?['motivo'],
+      if (de(d).isNotEmpty) d: de(d).fold<double>(0, (a, r) => a + n(r['litros'])),
+    'motivo': de('DESCARTE').map((r) => r['motivo']).whereType<String>().join('; '),
     'obs': atuais.isEmpty ? null : atuais.first['obs'],
   }, (dados) async {
     if (n(dados['DESCARTE']) > 0 && '${dados['motivo'] ?? ''}'.trim().isEmpty) {
       return 'Informe o motivo do descarte.';
     }
     for (final destino in destinos.keys) {
-      final atual = de(destino), litros = n(dados[destino]);
+      // Grava o total no primeiro lancamento e apaga os demais do mesmo destino.
+      final antigos = de(destino), litros = n(dados[destino]);
+      // Total, data e motivo iguais: nao junta os lancamentos a toa.
+      if (antigos.length > 1 &&
+          dados['data'] == dia &&
+          litros == antigos.fold<double>(0, (a, r) => a + n(r['litros'])) &&
+          (destino != 'DESCARTE' || dados['motivo'] == antigos.map((r) => r['motivo']).whereType<String>().join('; '))) {
+        continue;
+      }
       String? erro;
       if (litros > 0) {
-        erro = await x.servico.salvar('leite/destinacoes', id(atual?['id']), {
+        erro = await x.servico.salvar('leite/destinacoes', antigos.isEmpty ? null : id(antigos.first['id']), {
           'data': dados['data'],
           'destino': destino,
           'litros': litros,
           if (destino == 'DESCARTE') 'motivo': dados['motivo'],
           'obs': dados['obs'],
         });
-      } else if (atual != null) {
-        erro = await x.servico.excluir('leite/destinacoes', id(atual['id'])!);
+      }
+      for (final r in antigos.skip(litros > 0 ? 1 : 0)) {
+        erro ??= await x.servico.excluir('leite/destinacoes', id(r['id'])!);
       }
       if (erro != null) return erro;
     }

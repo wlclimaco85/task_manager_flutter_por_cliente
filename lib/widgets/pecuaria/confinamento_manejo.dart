@@ -84,7 +84,14 @@ class _DietasState extends State<_Dietas> {
               child: const Text('Aplicar a um lote')),
           OutlinedButton(
               onPressed: () => x.formulario('Copiar composição', camposCopiarDieta, null, (d) async {
-                    for (final i in x.c.itensDa(d['origemId'])) {
+                    // So o que falta, conferido antes de gravar: a copia nao para no meio.
+                    final atuais = x.c.itensDa(dieta['id']);
+                    final jaTem = atuais.map((i) => id(i['produtoId'])).toSet();
+                    final novos = x.c.itensDa(d['origemId']).where((i) => jaTem.add(id(i['produtoId']))).toList();
+                    if ([...atuais, ...novos].fold<double>(0, (a, i) => a + n(i['percentual'])) > 100.01) {
+                      return 'A cópia passa de 100%. Ajuste ou exclua ingredientes desta dieta.';
+                    }
+                    for (final i in novos) {
                       final erro = await x.servico.salvar('confinamento/dieta-itens', null, {'dietaId': dieta['id'], 'produtoId': i['produtoId'], 'percentual': i['percentual']});
                       if (erro != null) return erro;
                     }

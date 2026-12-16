@@ -101,4 +101,16 @@ void main() {
     expect(find.text('Estornar'), findsNothing);
   });
 
+  testWidgets('morte exige o motivo', (tester) async {
+    final servico = _Falso();
+    await _abrir(tester, PecuariaScreen.rebanho(servico: servico), 'Movimentos');
+    await tester.tap(find.text('Morte'));
+    await tester.pumpAndSettle();
+    expect(find.text('Motivo da morte'), findsOneWidget);
+    await tester.tap(find.text('Salvar'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(servico.salvos, isEmpty);
+    expect(servico.acoes, isEmpty);
+  });
 }
