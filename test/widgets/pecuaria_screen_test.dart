@@ -24,12 +24,6 @@ class _Falso extends PecuariaService {
         'rebanho/saldo' => [
             {'categoriaId': 2, 'nome': 'Garrote', 'cabecas': 12}
           ],
-        'confinamento/tratos' => [
-            {'id': 9, 'data': '2026-12-16', 'kgPrevisto': 100}
-          ],
-        'confinamento/resultado' => [
-            {'lote': 'L1', 'custoPorArroba': 10}
-          ],
         _ => [],
       };
 
@@ -105,26 +99,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Brincos / GTA'), findsOneWidget);
     expect(find.text('Estornar'), findsNothing);
-  });
-
-  testWidgets('trato pendente pode ser executado e painel lista o lote',
-      (tester) async {
-    final servico = _Falso();
-    await _abrir(
-        tester, PecuariaScreen.confinamento(servico: servico), 'Tratos');
-    await tester.tap(find.byTooltip('Ações'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Executar'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Salvar'));
-    await tester.pumpAndSettle();
-    expect(servico.acoes, ['confinamento/tratos/9/executar']);
-
-    await tester.ensureVisible(find.widgetWithText(Tab, 'Painel'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(Tab, 'Painel'));
-    await tester.pumpAndSettle();
-    expect(find.text('Custo por arroba'), findsOneWidget);
   });
 
   testWidgets('leite abre todas as abas sem estourar no celular',

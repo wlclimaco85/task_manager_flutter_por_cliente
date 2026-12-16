@@ -37,7 +37,7 @@ const _rotulos = {
   'vacas': 'Vacas (média)',
 };
 
-/// Tela de pecuaria (rebanho, confinamento ou leite), igual em Web, Windows e
+/// Tela de pecuaria (rebanho ou leite), igual em Web, Windows e
 /// Mobile. So usa cores do tema do app.
 class PecuariaScreen extends StatefulWidget {
   final List<Aba> abas;
@@ -45,8 +45,6 @@ class PecuariaScreen extends StatefulWidget {
   const PecuariaScreen({super.key, required this.abas, this.servico});
 
   const PecuariaScreen.rebanho({super.key, this.servico}) : abas = abasRebanho;
-  const PecuariaScreen.confinamento({super.key, this.servico})
-      : abas = abasConfinamento;
   const PecuariaScreen.leite({super.key, this.servico}) : abas = abasLeite;
 
   @override
@@ -219,7 +217,7 @@ class _ConteudoState extends State<_Conteudo> {
       Map<String, dynamic>? atual, Future<String?> Function(Map<String, dynamic>) enviar) async {
     final salvou = await showDialog<bool>(
       context: context,
-      builder: (_) => _Formulario(
+      builder: (_) => FormularioPecuaria(
         titulo: titulo,
         campos: campos,
         atual: atual,
@@ -236,7 +234,8 @@ class _ConteudoState extends State<_Conteudo> {
         _aba.campos,
         atual,
         (dados) =>
-            widget.servico.salvar(_aba.caminho, atual?['id'] as int?, dados),
+            widget.servico
+            .salvar(_aba.caminho, atual?['id'] as int?, {...?atual, ...dados}),
       );
 
   Future<void> _executarAcao(Acao acao, Map<String, dynamic> registro) async {
@@ -420,14 +419,14 @@ String _rotuloDe(Map<String, dynamic> r) {
   return '${r['codigo']} - ${r['descricao']}';
 }
 
-class _Formulario extends StatefulWidget {
+class FormularioPecuaria extends StatefulWidget {
   final String titulo;
   final List<Campo> campos;
   final Map<String, dynamic>? atual;
   final Map<String, List<Map<String, dynamic>>> referencias;
   final PecuariaService servico;
   final Future<String?> Function(Map<String, dynamic>) enviar;
-  const _Formulario({
+  const FormularioPecuaria({
     required this.titulo,
     required this.campos,
     required this.referencias,
@@ -437,10 +436,10 @@ class _Formulario extends StatefulWidget {
   });
 
   @override
-  State<_Formulario> createState() => _FormularioState();
+  State<FormularioPecuaria> createState() => _FormularioPecuariaState();
 }
 
-class _FormularioState extends State<_Formulario> {
+class _FormularioPecuariaState extends State<FormularioPecuaria> {
   final _form = GlobalKey<FormState>();
   late final Map<String, dynamic> _valores = {
     for (final c in widget.campos) c.chave: widget.atual?[c.chave],

@@ -68,16 +68,10 @@ const _categoria = Campo('categoriaId', 'Categoria',
     tipo: Tipo.referencia, recurso: 'rebanho/categorias', obrigatorio: true);
 const _lote = Campo('loteId', 'Lote',
     tipo: Tipo.referencia, recurso: 'rebanho/lotes');
-const _loteObrigatorio = Campo('loteId', 'Lote',
-    tipo: Tipo.referencia, recurso: 'rebanho/lotes', obrigatorio: true);
 const _local = Campo('localId', 'Local',
     tipo: Tipo.referencia, recurso: 'rebanho/locais');
 const _animal = Campo('animalId', 'Animal',
     tipo: Tipo.referencia, recurso: 'rebanho/animais');
-const _dieta = Campo('dietaId', 'Dieta',
-    tipo: Tipo.referencia,
-    recurso: 'confinamento/dietas',
-    obrigatorio: true);
 const _data = Campo('data', 'Data (AAAA-MM-DD)',
     tipo: Tipo.data, obrigatorio: true);
 const _quantidade = Campo('quantidade', 'Cabeças',
@@ -187,85 +181,6 @@ const _camposCusto = [
   Campo('natureza', 'Natureza (ex.: Alimentação, Mão de obra)'),
   Campo('descricao', 'Descrição', obrigatorio: true),
   Campo('valor', 'Valor', tipo: Tipo.decimal, obrigatorio: true),
-];
-
-String _executar(Map<String, dynamic> r) =>
-    'confinamento/tratos/${r['id']}/executar';
-String _estornarTrato(Map<String, dynamic> r) =>
-    'confinamento/tratos/${r['id']}/estornar';
-String _planejar(Map<String, dynamic> _) => 'confinamento/tratos/planejar';
-bool _executado(Map<String, dynamic> r) => r['status'] == 'EXECUTADO';
-bool _pendente(Map<String, dynamic> r) => r['status'] != 'EXECUTADO';
-
-const abasConfinamento = [
-  Aba('Painel', 'confinamento/resultado', consulta: true),
-  Aba('Dietas', 'confinamento/dietas', campos: [
-    Campo('codigo', 'Código', obrigatorio: true),
-    Campo('versao', 'Versão', tipo: Tipo.inteiro, obrigatorio: true),
-    Campo('descricao', 'Descrição', obrigatorio: true),
-    Campo('msPercentual', 'Matéria seca (%)', tipo: Tipo.decimal),
-  ]),
-  Aba('Ingredientes', 'confinamento/dieta-itens', campos: [
-    _dieta,
-    Campo('produtoId', 'Ingrediente', tipo: Tipo.produto, obrigatorio: true),
-    Campo('percentual', 'Participação (%)',
-        tipo: Tipo.decimal, obrigatorio: true),
-  ]),
-  Aba('Protocolos', 'confinamento/protocolos', campos: [
-    Campo('codigo', 'Código', obrigatorio: true),
-    Campo('fase', 'Fase', obrigatorio: true),
-    Campo('diaInicio', 'Dia inicial', tipo: Tipo.inteiro),
-    Campo('diaFim', 'Dia final', tipo: Tipo.inteiro),
-    _dieta,
-  ]),
-  Aba('Tratos', 'confinamento/tratos', campos: [
-    _data,
-    _loteObrigatorio,
-    _dieta,
-    Campo('ordem', 'Ordem', tipo: Tipo.inteiro),
-    Campo('kgPrevisto', 'Previsto (kg)',
-        tipo: Tipo.decimal, obrigatorio: true),
-    Campo('notaCocho', 'Leitura de cocho (nota)', tipo: Tipo.inteiro),
-    Campo('ajustePercentual', 'Ajuste da oferta (%)', tipo: Tipo.decimal),
-    Campo('ocorrencia', 'Ocorrência'),
-  ], topo: [
-    Acao('Planejar o dia', _planejar, campos: [
-      _data,
-      _loteObrigatorio,
-      _dieta,
-      Campo('kgTotal', 'Total do dia (kg)',
-          tipo: Tipo.decimal, obrigatorio: true),
-      Campo('vezes', 'Número de tratos',
-          tipo: Tipo.inteiro, obrigatorio: true),
-    ]),
-  ], linha: [
-    Acao('Executar', _executar, visivel: _pendente, campos: [
-      Campo('kgExecutado', 'Executado (kg, vazio = previsto ajustado)',
-          tipo: Tipo.decimal),
-    ]),
-    Acao('Estornar', _estornarTrato, visivel: _executado),
-  ]),
-  Aba('Sanidade', 'confinamento/sanidade', campos: _abaSanidade),
-  Aba('Pesagens', 'confinamento/pesagens', campos: [
-    _data,
-    _loteObrigatorio,
-    _animal,
-    Campo('cabecas', 'Cabeças pesadas', tipo: Tipo.inteiro),
-    Campo('pesoMedio', 'Peso médio (kg)',
-        tipo: Tipo.decimal, obrigatorio: true),
-  ]),
-  Aba('Embarques', 'confinamento/embarques', campos: [
-    _data,
-    _loteObrigatorio,
-    Campo('cabecas', 'Cabeças', tipo: Tipo.inteiro, obrigatorio: true),
-    Campo('comprador', 'Comprador'),
-    Campo('transportadora', 'Transportadora'),
-    Campo('pesoVivo', 'Peso vivo total (kg)', tipo: Tipo.decimal),
-    Campo('pesoCarcaca', 'Peso de carcaça total (kg)', tipo: Tipo.decimal),
-    Campo('valor', 'Valor da venda', tipo: Tipo.decimal),
-    Campo('numeroNfe', 'Número da NF-e'),
-  ]),
-  Aba('Custos', 'confinamento/custos', campos: _camposCusto),
 ];
 
 String _importarProducao(Map<String, dynamic> _) =>
