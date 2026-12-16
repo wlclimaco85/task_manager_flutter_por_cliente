@@ -33,7 +33,9 @@ class PecuariaService {
   }
 
   static String _falha(NetworkResponse resposta) {
-    final mensagem = resposta.body?['message'] ?? resposta.body?['mensagem'];
+    final mensagem = resposta.errorMessage ??
+        resposta.body?['message'] ??
+        resposta.body?['mensagem'];
     if (mensagem != null) return '$mensagem';
     return switch (resposta.statusCode) {
       400 => 'Confira os campos: codigo ou brinco repetido, saldo '

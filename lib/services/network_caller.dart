@@ -34,6 +34,16 @@ class NetworkCaller {
     SessionExpiredHandler.handle();
   }
 
+  static String? _mensagemDoErro(List<int> bytes) {
+    try {
+      final corpo = jsonDecode(utf8.decode(bytes, allowMalformed: true));
+      final mensagem = corpo is Map ? corpo['message'] ?? corpo['mensagem'] : null;
+      return mensagem?.toString();
+    } catch (_) {
+      return null; // corpo de erro que nao e JSON: fica a mensagem generica
+    }
+  }
+
   Future<NetworkResponse> getRequest(String url) async {
     try {
       final enrichedUrl = TenantHelper.applyToUrl(url) ?? url;
@@ -218,7 +228,8 @@ class NetworkCaller {
         );
       } else {
         _handleUnauthorized(response.statusCode, enrichedUrl);
-        return NetworkResponse(false, response.statusCode, null);
+        return NetworkResponse(
+          false, response.statusCode, null, _mensagemDoErro(response.bodyBytes));
       }
     } catch (e) {
       debugPrint('Error in PUT request: $e');
@@ -333,7 +344,8 @@ class NetworkCaller {
         );
       } else {
         if (!isAuthRequest) _handleUnauthorized(response.statusCode, enrichedUrl);
-        return NetworkResponse(false, response.statusCode, null);
+        return NetworkResponse(
+          false, response.statusCode, null, _mensagemDoErro(response.bodyBytes));
       }
     } catch (e, stack) {
       log('💥 [POST] Erro: $e\n$stack');
@@ -377,7 +389,8 @@ class NetworkCaller {
         return NetworkResponse(true, response.statusCode, body);
       } else {
         _handleUnauthorized(response.statusCode, enrichedUrl);
-        return NetworkResponse(false, response.statusCode, null);
+        return NetworkResponse(
+          false, response.statusCode, null, _mensagemDoErro(response.bodyBytes));
       }
     } catch (e) {
       log(e.toString());

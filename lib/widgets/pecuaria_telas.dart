@@ -126,6 +126,7 @@ const abasRebanho = [
     Campo('nome', 'Nome da categoria', obrigatorio: true),
     Campo('produtoId', 'Produto (usado na NF-e)',
         tipo: Tipo.produto, obrigatorio: true),
+    Campo('inicio', 'Contar NF-e a partir de (AAAA-MM-DD)', tipo: Tipo.data),
   ]),
   Aba('Movimentos', 'rebanho/movimentos', podeAlterar: false, campos: [
     Campo('tipo', 'Tipo',
