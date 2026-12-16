@@ -257,7 +257,7 @@ class GraficoLinhas extends StatelessWidget {
             topTitles: const AxisTitles(),
             rightTitles: const AxisTitles(),
             leftTitles: const AxisTitles(
-                sideTitles: SideTitles(showTitles: true, reservedSize: 44)),
+                sideTitles: SideTitles(showTitles: true, reservedSize: 44, maxIncluded: false)),
             bottomTitles: AxisTitles(
               sideTitles: SideTitles(
                 showTitles: true,

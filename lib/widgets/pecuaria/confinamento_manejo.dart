@@ -324,11 +324,12 @@ List<Widget> telaManejo(Ctx x) => [
         final hoje = x.c.hoje.toIso8601String().substring(0, 10);
         final tratos = _tratosDoDia(x);
         final lidos = x.c.lista('leituras').where((r) => '${r['data']}' == hoje).toList();
+        final lotesLidos = x.lotes.where((l) => lidos.any((r) => id(r['loteId']) == l.pk)).length;
         final feitos = tratos.where((t) => t['kgExecutado'] != null).toList();
         final previsto = feitos.fold<double>(0, (a, t) => a + _previstoAjustado(t));
         final posto = feitos.fold<double>(0, (a, t) => a + n(t['kgExecutado']));
         return Faixa([
-          Indicador('Cochos lidos hoje', '${lidos.length} de ${x.lotes.length}', destaque: true),
+          Indicador('Cochos lidos hoje', '$lotesLidos de ${x.lotes.length}', destaque: true),
           Indicador('Tratos pendentes', '${tratos.where((t) => !_executado(t)).length}'),
           Indicador('Ocorrências abertas', '${x.c.lista('ocorrencias').where((o) => o['status'] != 'Resolvida').length}'),
           Indicador('Custo do alimento hoje', moeda(tratos.fold<double>(0, (a, t) => a + n(t['custo'])))),

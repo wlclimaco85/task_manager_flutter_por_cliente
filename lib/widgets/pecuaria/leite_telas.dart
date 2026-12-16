@@ -210,6 +210,9 @@ Future<void> _destinarDia(CtxLeite x, [String? dia, List<Reg> atuais = const []]
     'motivo': de('DESCARTE')?['motivo'],
     'obs': atuais.isEmpty ? null : atuais.first['obs'],
   }, (dados) async {
+    if (n(dados['DESCARTE']) > 0 && '${dados['motivo'] ?? ''}'.trim().isEmpty) {
+      return 'Informe o motivo do descarte.';
+    }
     for (final destino in destinos.keys) {
       final atual = de(destino), litros = n(dados[destino]);
       String? erro;

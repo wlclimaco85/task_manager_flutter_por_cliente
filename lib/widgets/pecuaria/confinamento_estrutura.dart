@@ -27,8 +27,8 @@ List<Widget> telaPainel(Ctx x) {
     ]),
     const SizedBox(height: 8),
     Faixa([
-      Indicador('Custo alimentar', moeda(t.custoAlimCabDia), destaque: true, sub: 'por cabeça/dia'),
-      Indicador('Custo total de engorda', moeda(t.custoCabDia), sub: 'por cabeça/dia'),
+      Indicador('Custo alimentar', moeda(t.custoAlimCabDia), destaque: true, sub: 'por cabeça, por dia com trato'),
+      Indicador('Custo total de engorda', moeda(t.custoCabDia), sub: 'por cabeça, por dia confinado'),
       Indicador('Custo por kg ganho', moeda(t.custoKgGanho), sub: 'engorda ÷ kg de ganho'),
       Indicador('Custo por arroba produzida', moeda(t.custoArroba), destaque: true,
           sub: 'boi gordo a ${moeda(x.c.premissas.precoArroba)}/@',

@@ -73,14 +73,19 @@ const _local = Campo('localId', 'Local',
 const _quantidade = Campo('quantidade', 'Cabeças',
     tipo: Tipo.inteiro, obrigatorio: true);
 
-const _fato = [
+const _fatoBase = [
   _categoria,
   _quantidade,
   Campo('data', 'Data (AAAA-MM-DD)', tipo: Tipo.data),
   Campo('valorUnitario', 'Valor por cabeça', tipo: Tipo.decimal),
   Campo('cfop', 'CFOP (vazio = padrão)'),
   Campo('gta', 'Número da GTA'),
-  Campo('observacao', 'Observação'),
+];
+
+const _fato = [..._fatoBase, Campo('observacao', 'Observação')];
+const _fatoMorte = [
+  ..._fatoBase,
+  Campo('observacao', 'Motivo da morte', obrigatorio: true),
 ];
 
 String _rebanhoFatos(Map<String, dynamic> _) => 'rebanho/fatos';
@@ -131,7 +136,7 @@ const abasRebanho = [
   ], topo: [
     Acao('Nascimento', _rebanhoFatos,
         campos: _fato, fixos: {'tipo': 'NASCIMENTO'}),
-    Acao('Morte', _rebanhoFatos, campos: _fato, fixos: {'tipo': 'MORTE'}),
+    Acao('Morte', _rebanhoFatos, campos: _fatoMorte, fixos: {'tipo': 'MORTE'}),
     Acao('Transferência', _rebanhoFatos, campos: [
       Campo('parceiroDestinoId', 'Fazenda de destino',
           tipo: Tipo.parceiro, obrigatorio: true),
