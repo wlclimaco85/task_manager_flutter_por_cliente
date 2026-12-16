@@ -61,6 +61,7 @@ class _SystemTestRunPanelState extends State<SystemTestRunPanel> {
     'PLANILHA_COLABORACAO': 'Planilha - edição simultânea',
     'REGUA_COBRANCA': 'Régua de cobrança',
     'PARCEIRO_ACESSO': 'Troca de parceiro (matriz/filial)',
+    'PECUARIA_REBANHO': 'Pecuária - rebanho',
     'SERVICO_PRECO': 'Preços por serviço (créditos)',
     'CREDITO': 'Carteira de créditos',
     'TODOS': 'Tudo: fases 1 e 2',

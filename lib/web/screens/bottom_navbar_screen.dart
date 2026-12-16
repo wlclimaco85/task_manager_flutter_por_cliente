@@ -1,3 +1,4 @@
+import '../../widgets/pecuaria_rebanho_screen.dart';
 import '../../widgets/dashboard_fiscal/dashboard_fiscal_screen.dart';
 import 'dart:async';
 import 'dart:typed_data';
@@ -703,6 +704,7 @@ class _WebBottomNavBarScreenState extends State<WebBottomNavBarScreen> {
       WebCfopGridScreen(hasPermission: (p) => true), // 219: CFOP
       const PlanilhaView(), // 220: Planilhas
       const PlanilhaConstrutorView(), // 221: Construtor de Planilhas
+      const PecuariaRebanhoScreen(), // 222: Rebanho
     ];
   }
 

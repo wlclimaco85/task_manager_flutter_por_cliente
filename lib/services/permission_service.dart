@@ -151,6 +151,7 @@ class PermissionService {
     'dashboards_personalizados': 'dashboards_personalizados',
     'relatorios_personalizados': 'relatorios_personalizados',
     'planilhas': 'planilhas',
+    'pecuaria_rebanho': 'pecuaria_rebanho',
     'construtor_planilhas': 'construtor_planilhas',
     // Departamento Pessoal: fechamento da empresa e relatorios de ponto (telaNome = id do menu, mesmo nome do backend)
     'dp_fechamento_empresa': 'dp_fechamento_empresa',
