@@ -1,4 +1,4 @@
-import '../../widgets/pecuaria_rebanho_screen.dart';
+import '../../widgets/pecuaria_screen.dart';
 import '../../widgets/parceiro_selecao_dialog.dart';
 import '../../widgets/dashboard_fiscal/dashboard_fiscal_screen.dart';
 import 'package:task_manager_flutter/services/permission_service.dart';
@@ -348,6 +348,8 @@ class _BottomNavBarScreenState extends State<BottomNavBarScreen> {
     'Relatórios Personalizados': (menuId: 'relatorios_personalizados', appScreen: null),
     'Planilhas': (menuId: 'planilhas', appScreen: null),
     'Rebanho': (menuId: 'pecuaria_rebanho', appScreen: null),
+    'Confinamento': (menuId: 'pecuaria_confinamento', appScreen: null),
+    'Pecuária Leiteira': (menuId: 'pecuaria_leite', appScreen: null),
     'Construtor de Planilhas': (menuId: 'construtor_planilhas', appScreen: null),
     'Itens publicados': (menuId: 'itens_publicados', appScreen: null),
     'Query Builder': (menuId: 'query_builder', appScreen: null),
@@ -2488,8 +2490,14 @@ class _BottomNavBarScreenState extends State<BottomNavBarScreen> {
       case "Itens publicados":
         nav = Navigator.push(context, MaterialPageRoute(builder: (_) => const MobileItensPublicadosScreen()));
         break;
+      case 'Confinamento':
+        nav = Navigator.push(context, MaterialPageRoute(builder: (_) => Scaffold(appBar: AppBar(title: const Text('Confinamento')), body: const SafeArea(child: PecuariaScreen.confinamento()))));
+        break;
+      case 'Pecuária Leiteira':
+        nav = Navigator.push(context, MaterialPageRoute(builder: (_) => Scaffold(appBar: AppBar(title: const Text('Pecuária Leiteira')), body: const SafeArea(child: PecuariaScreen.leite()))));
+        break;
       case 'Rebanho':
-        nav = Navigator.push(context, MaterialPageRoute(builder: (_) => Scaffold(appBar: AppBar(title: const Text('Rebanho')), body: const SafeArea(child: PecuariaRebanhoScreen()))));
+        nav = Navigator.push(context, MaterialPageRoute(builder: (_) => Scaffold(appBar: AppBar(title: const Text('Rebanho')), body: const SafeArea(child: PecuariaScreen.rebanho()))));
         break;
       case "Planilhas":
         nav = Navigator.push(context, MaterialPageRoute(builder: (_) => const MobilePlanilhaScreen()));
@@ -2940,6 +2948,8 @@ class _BottomNavBarScreenState extends State<BottomNavBarScreen> {
           _MoreMenuAction(Icons.pie_chart, 'Dashboards Personalizados'),
           _MoreMenuAction(Icons.grid_on, 'Planilhas'),
           _MoreMenuAction(Icons.pets, 'Rebanho'),
+          _MoreMenuAction(Icons.agriculture, 'Confinamento'),
+          _MoreMenuAction(Icons.water_drop_outlined, 'Pecuária Leiteira'),
           _MoreMenuAction(Icons.grid_view, 'Construtor de Planilhas'),
           _MoreMenuAction(Icons.star_outline, 'Itens publicados'),
           _MoreMenuAction(Icons.picture_as_pdf, 'Relatórios Personalizados'),

@@ -1117,6 +1117,16 @@ class MenuConfig {
             label: 'Rebanho',
             icon: FontAwesomeIcons.cow,
             screenIndex: 222),
+        MenuItem(
+            id: 'pecuaria_confinamento',
+            label: 'Confinamento',
+            icon: FontAwesomeIcons.warehouse,
+            screenIndex: 223),
+        MenuItem(
+            id: 'pecuaria_leite',
+            label: 'Pecuária Leiteira',
+            icon: FontAwesomeIcons.glassWater,
+            screenIndex: 224),
       ],
     ),
   ];

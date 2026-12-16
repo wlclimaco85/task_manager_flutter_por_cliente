@@ -1111,6 +1111,14 @@ class ModuloAccess {
   static bool isMenuItemAllowed(String menuItemId) {
     // Modulos pagos (Confinamento / Pecuaria Leiteira): sem contratacao nao aparece,
     // mesmo que o usuario nao tenha nenhum modulo configurado.
+    if (menuItemId == 'pecuaria_confinamento') {
+      return AuthUtility.userInfo?.login?.tipoLogin == LoginEnum.MASTER ||
+          isModuloContratado('Confinamento');
+    }
+    if (menuItemId == 'pecuaria_leite') {
+      return AuthUtility.userInfo?.login?.tipoLogin == LoginEnum.MASTER ||
+          isModuloContratado('Pecuária Leiteira');
+    }
     if (menuItemId == 'pecuaria_rebanho') {
       return AuthUtility.userInfo?.login?.tipoLogin == LoginEnum.MASTER ||
           isModuloContratado('Confinamento') ||
