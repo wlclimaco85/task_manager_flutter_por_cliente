@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../services/pecuaria_service.dart';
 import '../pecuaria_screen.dart';
 import '../pecuaria_telas.dart';
+import 'confinamento_campos.dart';
 import 'confinamento_modelo.dart';
 import 'pecuaria_kit.dart';
 
@@ -108,6 +109,12 @@ class Ctx extends CtxBase {
       : super(context, servico, recarregar, recursosConfinamento, c.dados);
 
   String codigoDoLote(dynamic pk) => c.lote(pk)?.codigo ?? '-';
+
+  Future<void> transferir(Lote l) => formulario(
+      'Transferir lote de baia',
+      camposTransferir,
+      {'localId': l.reg['localId']},
+      (d) => servico.salvar('rebanho/lotes', l.pk, {...l.reg, ...d}));
 }
 
 Widget selo(String texto) => Selo(texto,

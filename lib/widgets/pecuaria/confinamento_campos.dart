@@ -53,6 +53,24 @@ const camposLote = [
   Campo('obs', 'Observação'),
 ];
 
+const camposTransferir = [
+  Campo('localId', 'Baia de destino', tipo: Tipo.referencia, recurso: 'rebanho/locais', obrigatorio: true),
+  Campo('obs', 'Motivo'),
+];
+
+const camposAplicarDieta = [
+  _loteObrigatorio,
+];
+
+const camposCopiarDieta = [
+  Campo('origemId', 'Copiar composição de', tipo: Tipo.referencia, recurso: 'confinamento/dietas', obrigatorio: true),
+];
+
+const camposAjuste = [
+  Campo('ajustePercentual', 'Ajuste aprovado pelo operador (%)', tipo: Tipo.decimal, obrigatorio: true),
+  Campo('ocorrencia', 'Justificativa'),
+];
+
 const camposDieta = [
   Campo('codigo', 'Código', obrigatorio: true),
   Campo('versao', 'Versão', tipo: Tipo.inteiro, obrigatorio: true),

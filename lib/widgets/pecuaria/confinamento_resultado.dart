@@ -27,6 +27,30 @@ List<Widget> telaDesempenho(Ctx x) {
       Indicador('Prontos para abate', '${x.lotes.where((l) => l.prontoAbate).length} lotes'),
     ]),
     const SizedBox(height: 8),
+    Grade<Lote>(linhas: ranking, colunas: [
+      Coluna.texto('Posição', (l) => '${ranking.indexOf(l) + 1}º', numero: true),
+      Coluna.texto('Lote', (l) => l.codigo),
+      Coluna.texto('Peso de entrada', (l) => nf(l.pesoEnt, 1), numero: true),
+      Coluna.texto('Peso estimado hoje', (l) => nf(l.pesoHoje, 1), numero: true),
+      Coluna.texto('Ganho por cabeça', (l) => nf(l.pesoHoje - l.pesoEnt, 1), numero: true),
+      Coluna.texto('Ganho total do lote', (l) => nf(l.ganhoLote, 0), numero: true),
+      Coluna.texto('Eficiência alimentar', (l) => l.ca > 0 ? nf(1 / l.ca, 3) : '-', numero: true),
+      Coluna.texto('Dias p/ alvo', (l) => l.gmd > 0 ? '${(l.faltaKg / l.gmd).ceil()}' : '-', numero: true),
+      Coluna.texto('R\$ alim/dia', (l) => moeda(l.custoAlimCabDia), numero: true),
+    ]),
+    const SizedBox(height: 8),
+    Cartao('Distribuição dos lotes por faixa de peso',
+        child: Column(children: [
+          for (final f in const [(0, 360), (360, 420), (420, 480), (480, 540), (540, 2000)])
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Text('${f.$2 >= 2000 ? 'Acima de ${f.$1}' : '${f.$1} a ${f.$2}'} kg · ${x.lotes.where((l) => l.pesoHoje >= f.$1 && l.pesoHoje < f.$2).length} lote(s)'),
+                Barra(x.lotes.isEmpty ? 0 : (x.lotes.where((l) => l.pesoHoje >= f.$1 && l.pesoHoje < f.$2).length * 100 / x.lotes.length).round(), tom: Tom.bom),
+              ]),
+            ),
+        ])),
+    const SizedBox(height: 8),
     Cartao('Ganho diário por lote',
         child: Column(children: [
           for (final l in ranking)
@@ -86,6 +110,9 @@ List<Widget> telaSaida(Ctx x) {
       Indicador('Arrobas abatidas', nf(carcaca / 15, 0)),
       Indicador('Rendimento de carcaça', vivo > 0 ? '${nf(carcaca * 100 / vivo, 1)}%' : '-'),
       Indicador('Faturado', moeda(valor)),
+      Indicador('Animais bloqueados', '${x.lotes.where((l) => carencia.contains(l.pk)).fold<int>(0, (a, l) => a + l.qtd)}', sub: 'lotes em carência', tom: carencia.isEmpty ? Tom.bom : Tom.ruim),
+      Indicador('Receita estimada', moeda(escala.fold<double>(0, (a, l) => a + l.receitaProj)), sub: 'lotes da escala'),
+      Indicador('Margem estimada', moeda(escala.fold<double>(0, (a, l) => a + l.margem))),
     ]),
     const Secao('Escala de abate sugerida'),
     Grade<Lote>(
@@ -112,6 +139,9 @@ List<Widget> telaSaida(Ctx x) {
           Coluna.texto('Alvo', (l) => nf(l.pesoAlvo, 0), numero: true),
           Coluna.texto('Previsão', (l) => dataBr(l.previsaoSaida)),
           Coluna.texto('Receita projetada', (l) => moeda(l.receitaProj), numero: true),
+          Coluna.texto('@ estimadas', (l) => nf(l.arrobasHoje * l.qtd, 0), numero: true),
+          Coluna.texto('Margem por cabeça', (l) => moeda(l.qtd > 0 ? l.margem / l.qtd : 0), numero: true),
+          Coluna.texto('Bloqueios', (l) => carencia.contains(l.pk) ? 'Carência sanitária' : '-'),
           Coluna('Situação', (l) => selo(l.prontoAbate ? 'Pronto para abate' : 'Em engorda')),
         ]),
     Secao('Embarques e abates', total: embarques.length, acoes: [
@@ -210,6 +240,12 @@ class _Custos extends StatelessWidget {
       ]),
       ..._porGrupo('Por Curral', porCurral),
       const Secao('Por Natureza de Custo'),
+      Grade<MapEntry<String, double>>(linhas: naturezas.entries.toList(), colunas: [
+        Coluna.texto('Natureza do custo', (e) => e.key),
+        Coluna.texto('Valor', (e) => moeda(e.value), numero: true),
+        Coluna.texto('% da engorda', (e) => e.key != 'Aquisição' && t.engorda > 0 ? '${nf(e.value * 100 / t.engorda, 1)}%' : '-', numero: true),
+        Coluna.texto('% do total', (e) => total > 0 ? '${nf(e.value * 100 / total, 1)}%' : '-', numero: true),
+      ]),
       Cartao('Composição do custo',
           child: Column(children: [
             for (final e in naturezas.entries)

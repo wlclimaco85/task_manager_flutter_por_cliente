@@ -51,7 +51,7 @@ class Faixa extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, c) {
-        final colunas = (c.maxWidth / 185).floor().clamp(2, itens.length);
+        final colunas = ((c.maxWidth / 185).floor() < 2 ? 2 : (c.maxWidth / 185).floor()).clamp(1, itens.isEmpty ? 1 : itens.length);
         final largura = (c.maxWidth - 8 * (colunas - 1)) / colunas;
         final tema = Theme.of(context);
         return Wrap(spacing: 8, runSpacing: 8, children: [

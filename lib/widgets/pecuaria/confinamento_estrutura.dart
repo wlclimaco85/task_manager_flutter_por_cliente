@@ -199,7 +199,10 @@ List<Widget> telaLotes(Ctx x) {
     Grade<Lote>(
         linhas: x.lotes,
         aoAbrir: (l) => x.irPara('lotes', l.pk),
-        acoes: (l) => x.linha('lotes', 'Lote', camposLote, l.reg),
+        acoes: (l) => [
+              IconButton(tooltip: 'Transferir de baia', icon: const Icon(Icons.swap_horiz), onPressed: () => x.transferir(l)),
+              ...x.linha('lotes', 'Lote', camposLote, l.reg),
+            ],
         colunas: [
           Coluna.texto('Lote', (l) => l.codigo),
           Coluna.texto('Descrição', (l) => l.descricao),
@@ -229,7 +232,18 @@ class _FichaDoLote extends StatelessWidget {
     final tratos = x.c.lista('tratos').where((t) => id(t['loteId']) == l.pk).toList();
     Widget aba(Widget filho) => SingleChildScrollView(child: Padding(padding: const EdgeInsets.only(top: 8), child: filho));
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Secao('Ficha do lote ${l.codigo} — ${l.descricao}'),
+      Secao('Ficha do lote ${l.codigo} — ${l.descricao}', acoes: [
+        OutlinedButton(onPressed: () => x.transferir(l), child: const Text('Transferir de baia')),
+        OutlinedButton(
+            onPressed: () => x.editar('leituras', 'Leitura de cocho', camposLeitura, null, {'data': x.c.hoje.toIso8601String().substring(0, 10), 'loteId': l.pk}),
+            child: const Text('Registrar leitura')),
+        OutlinedButton(
+            onPressed: () => x.editar('sanidade', 'Ocorrência sanitária', camposSanidade, null, {'data': x.c.hoje.toIso8601String().substring(0, 10), 'loteId': l.pk, 'status': 'Em tratamento'}),
+            child: const Text('Nova aplicação')),
+        OutlinedButton(
+            onPressed: () => x.editar('pesagens', 'Pesagem', camposPesagem, null, {'data': x.c.hoje.toIso8601String().substring(0, 10), 'loteId': l.pk, 'tipo': 'Intermediária'}),
+            child: const Text('Pesar lote')),
+      ]),
       DefaultTabController(
         length: 6,
         child: Column(children: [
