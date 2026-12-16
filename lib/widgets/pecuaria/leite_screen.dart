@@ -60,12 +60,20 @@ class _LeiteScreenState extends State<LeiteScreen> {
         _servico.listar('leite/apuracao', filtro),
         _servico.listar('leite/conciliacao', filtro),
         _servico.listar('leite/grupos', filtro),
+        for (final c in _anteriores(competencia)) _servico.listar('leite/apuracao', {'competencia': c}),
       ]);
       if (competencia != _competencia) return;
       final apuracao = listas[entradas.length];
+      final anteriores = _anteriores(competencia);
+      final historico = <String, Map<String, dynamic>>{
+        for (var i = 0; i < anteriores.length; i++)
+          anteriores[i]: listas[entradas.length + 3 + i].isEmpty ? const {} : listas[entradas.length + 3 + i].first,
+        competencia: apuracao.isEmpty ? const {} : apuracao.first,
+      };
       _m = Leite(
         {for (var i = 0; i < entradas.length; i++) entradas[i].key: listas[i]},
         competencia: competencia,
+        historico: historico,
         apuracao: apuracao.isEmpty ? const {} : apuracao.first,
         conciliacao: listas[entradas.length + 1],
         grupos: listas[entradas.length + 2],
@@ -75,6 +83,11 @@ class _LeiteScreenState extends State<LeiteScreen> {
       _erro = e.toString().replaceFirst('Exception: ', '');
     }
     if (mounted) setState(() => _carregando = false);
+  }
+
+  static List<String> _anteriores(String competencia) {
+    final a = int.parse(competencia.substring(0, 4)), m = int.parse(competencia.substring(5));
+    return [for (var i = 5; i > 0; i--) _mes(DateTime(a, m - i))];
   }
 
   Widget _competencias() {

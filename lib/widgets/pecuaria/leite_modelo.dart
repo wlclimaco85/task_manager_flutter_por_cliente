@@ -16,6 +16,7 @@ const recursosLeite = {
   'rateios': 'leite/rateios',
   'faixas': 'leite/faixas',
   'politicas': 'leite/politicas',
+  'movimentacoes': 'leite/movimentacoes-grupo',
 };
 
 const destinos = {
@@ -23,6 +24,7 @@ const destinos = {
   'BEZERRA': 'Leite para as bezerras',
   'DESCARTE': 'Leite descartado',
   'CONSUMO': 'Consumo interno',
+  'OUTRA': 'Outras destinações',
 };
 
 class Vaca {
@@ -43,8 +45,11 @@ class Leite {
   /// Resposta de `leite/apuracao` da competencia.
   final Reg apuracao;
   final List<Reg> conciliacao, grupos;
+  /// Apuracao de cada competencia recente, para o historico.
+  final Map<String, Reg> historico;
   Leite(this.dados,
       {required this.competencia,
+      this.historico = const {},
       this.apuracao = const {},
       this.conciliacao = const [],
       this.grupos = const [],
@@ -183,6 +188,118 @@ class Leite {
               (faixa: f, valor: n(f['ajusteLitro']))
       ];
   double get ajusteQualidade => remuneracao.fold(0.0, (a, r) => a + r.valor);
+
+  // ------------------------------------------------------------------ historico
+  /// O mesmo rebanho visto em outra competencia.
+  Leite noMes(String c) => Leite(dados, competencia: c, apuracao: historico[c] ?? const {}, historico: historico, hoje: hoje);
+
+  /// Competencias com apuracao carregada, da mais antiga para a atual.
+  List<Leite> get meses => [for (final c in historico.keys.toList()..sort()) noMes(c)];
+
+  double get litrosVendidos => destinado('VENDA');
+  double get precoLiquido => litrosVendidos > 0 ? receita / litrosVendidos : precoLitro;
+  double pct(String destino) => producaoMes > 0 ? destinado(destino) * 100 / producaoMes : 0;
+
+  // ------------------------------------------------------------------- ordenhas
+  static int ordenha(Reg p) => switch ('${p['periodo'] ?? ''}'.toUpperCase()) {
+        'TARDE' => 2,
+        'NOITE' => 3,
+        _ => 1,
+      };
+
+  List<Reg> nivel(String nivel) =>
+      lista('producoes').where((p) => '${p['modalidade'] ?? 'TANQUE'}' == nivel).toList();
+
+  /// Controle individual: uma linha por vaca e dia, com as tres ordenhas.
+  List<({String dia, int animal, List<double> ordenhas, double total, List<Reg> registros})> get controles {
+    final m = <String, List<Reg>>{};
+    for (final p in nivel('INDIVIDUAL')) {
+      if (id(p['animalId']) != null && _noMes(p)) m.putIfAbsent('${p['data']}|${id(p['animalId'])}', () => []).add(p);
+    }
+    return [
+      for (final e in m.entries)
+        (
+          dia: e.key.split('|').first,
+          animal: int.parse(e.key.split('|').last),
+          ordenhas: [for (var o = 1; o <= 3; o++) e.value.where((p) => ordenha(p) == o).fold(0.0, (a, p) => a + n(p['litros']))],
+          total: e.value.fold(0.0, (a, p) => a + n(p['litros'])),
+          registros: e.value
+        )
+    ]..sort((a, b) => a.dia == b.dia ? a.animal.compareTo(b.animal) : b.dia.compareTo(a.dia));
+  }
+
+  Map<String, double> litrosPorDia(String modalidade) {
+    final m = <String, double>{};
+    for (final p in nivel(modalidade)) {
+      if (_noMes(p)) m['${p['data']}'] = (m['${p['data']}'] ?? 0) + n(p['litros']);
+    }
+    return m;
+  }
+
+  /// Avisos do portal: controle incompleto, producao muito baixa e divergencia com o tanque (acima de 5%).
+  List<({String titulo, String detalhe})> get validacoes {
+    final avisos = <({String titulo, String detalhe})>[];
+    final todos = controles;
+    if (todos.isNotEmpty) {
+      final dia = todos.first.dia;
+      final medidas = todos.where((c) => c.dia == dia).map((c) => c.animal).toSet();
+      final faltam = lactantes.where((v) => !medidas.contains(id(v.animal['id']))).length;
+      if (faltam > 0) avisos.add((titulo: 'Controle incompleto', detalhe: '$faltam vaca(s) em lactação sem medição em $dia.'));
+      for (final c in todos.where((c) => c.dia == dia)) {
+        final suas = todos.where((x) => x.animal == c.animal).toList();
+        final media = suas.fold(0.0, (a, x) => a + x.total) / suas.length;
+        if (suas.length > 1 && c.total < media * 0.6) {
+          avisos.add((titulo: 'Produção muito baixa', detalhe: 'Vaca ${brinco(c.animal)}: ${c.total.round()} L contra média de ${media.round()} L.'));
+        }
+      }
+    }
+    final tanque = litrosPorDia('TANQUE');
+    for (final par in [('INDIVIDUAL', 'individual'), ('GRUPO', 'grupos')]) {
+      for (final e in litrosPorDia(par.$1).entries) {
+        final t = tanque[e.key];
+        if (t != null && t > 0 && (e.value - t).abs() / t > 0.05) {
+          avisos.add((titulo: 'Divergência entre ${par.$2} e tanque', detalhe: '${e.key}: ${e.value.round()} L contra ${t.round()} L no tanque.'));
+        }
+      }
+    }
+    return avisos;
+  }
+
+  String brinco(dynamic animalId) {
+    for (final a in lista('animais')) {
+      if (id(a['id']) == id(animalId)) return '${a['brinco']}';
+    }
+    return '-';
+  }
+
+  Reg? ultimoLaudoDaVaca(dynamic animalId) {
+    final seus = lista('laudos').where((l) => id(l['animalId']) == id(animalId)).toList()
+      ..sort((a, b) => '${a['data']}'.compareTo('${b['data']}'));
+    return seus.isEmpty ? null : seus.last;
+  }
+
+  /// Destinacao de cada dia da competencia, por destino.
+  Map<String, List<Reg>> get destinacaoPorDia {
+    final m = <String, List<Reg>>{};
+    for (final d in lista('destinacoes')) {
+      if (_noMes(d)) m.putIfAbsent('${d['data']}', () => []).add(d);
+    }
+    return {for (final k in m.keys.toList()..sort((a, b) => b.compareTo(a))) k: m[k]!};
+  }
+
+  Map<String, double> get custoPorNatureza {
+    final m = <String, double>{};
+    void soma(String natureza, double v) {
+      if (v != 0) m[natureza] = (m[natureza] ?? 0) + v;
+    }
+
+    soma('Alimentação', alimentacao);
+    soma('Sanidade (ronda)', sanidadeDoMes);
+    for (final c in custosDoMes) {
+      if (!_alimentacao(c)) soma('${c['natureza'] ?? 'Outros'}', n(c['valor']) * percentualDoLeite('${c['natureza'] ?? ''}'));
+    }
+    return m;
+  }
 
   // --------------------------------------------------------------------- custos
   List<Reg> get custosDoMes =>
