@@ -139,6 +139,16 @@ void main() {
     expect(servico.salvos, isEmpty);
 
     await tester.enterText(find.widgetWithText(TextFormField, 'Motivo do descarte'), 'Antibiótico');
+    // negativo nao pode apagar o que ja esta gravado
+    await tester.enterText(find.widgetWithText(TextFormField, 'Leite comercializado (L)'), '-3');
+    await tester.tap(find.text('Salvar'));
+    await tester.pumpAndSettle();
+    // o aviso anterior ainda esta na fila
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    expect(find.text('Litros não podem ser negativos.'), findsOneWidget);
+    expect(servico.salvos, isEmpty);
+    expect(servico.excluidos, isEmpty);
     await tester.enterText(find.widgetWithText(TextFormField, 'Leite comercializado (L)'), '200');
     await tester.tap(find.text('Salvar'));
     await tester.pumpAndSettle();

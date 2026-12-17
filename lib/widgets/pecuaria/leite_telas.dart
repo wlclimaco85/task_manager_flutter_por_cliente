@@ -171,6 +171,7 @@ Future<void> _importarCsv(CtxLeite x, String recurso) async {
 /// Um registro por ordenha preenchida; ao editar, substitui as do mesmo dia e vaca.
 Future<void> _controleDoDia(CtxLeite x, [Reg inicial = const {}, List<Reg> antigos = const []]) => x.formulario(
         'Controle leiteiro individual', camposControle, {'data': x.hojeIso, ...inicial}, (d) async {
+      if (['o1', 'o2', 'o3'].any((o) => n(d[o]) < 0)) return 'Litros não podem ser negativos.';
       if (['o1', 'o2', 'o3'].every((o) => n(d[o]) <= 0)) return 'Informe ao menos uma ordenha.';
       for (var o = 1; o <= 3; o++) {
         final doTurno = antigos.where((p) => Leite.ordenha(p) == o).toList();
@@ -206,6 +207,7 @@ Future<void> _destinarDia(CtxLeite x, [String? dia, List<Reg> atuais = const []]
     'motivo': de('DESCARTE').map((r) => r['motivo']).whereType<String>().join('; '),
     'obs': atuais.isEmpty ? null : atuais.first['obs'],
   }, (dados) async {
+    if (destinos.keys.any((k) => n(dados[k]) < 0)) return 'Litros não podem ser negativos.';
     if (n(dados['DESCARTE']) > 0 && '${dados['motivo'] ?? ''}'.trim().isEmpty) {
       return 'Informe o motivo do descarte.';
     }
