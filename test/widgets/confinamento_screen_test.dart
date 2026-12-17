@@ -121,4 +121,28 @@ void main() {
     expect(find.textContaining('passa de 100%'), findsOneWidget);
     expect(servico.salvos, isEmpty);
   });
+
+  testWidgets('leitura de todas as baias avisa quando todas ja foram lidas', (tester) async {
+    tester.view.physicalSize = const Size(1400, 3000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final servico = _Falso({
+      'confinamento/leituras': [
+        {'id': 1, 'loteId': 5, 'data': _dia(0), 'escore': 2},
+      ],
+    });
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: ConfinamentoScreen(servico: servico))));
+    await tester.pumpAndSettle();
+    final chip = find.byKey(const Key('confinamento-manejo'));
+    await tester.scrollUntilVisible(chip, 120, scrollable: find.byType(Scrollable).first);
+    await tester.ensureVisible(chip);
+    await tester.pumpAndSettle();
+    await tester.tap(chip);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Registrar leitura de todas as baias'));
+    await tester.tap(find.text('Registrar leitura de todas as baias'));
+    await tester.pumpAndSettle();
+    expect(find.text('Todas as baias já têm leitura de cocho hoje.'), findsOneWidget);
+    expect(servico.salvos, isEmpty);
+  });
 }

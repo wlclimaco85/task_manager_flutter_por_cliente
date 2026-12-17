@@ -220,7 +220,11 @@ Future<void> _gerarPlano(Ctx x, {required bool comCocho}) async {
 
 Future<void> _executarTodos(Ctx x) async {
   final pendentes = _tratosDoDia(x).where((t) => !_executado(t)).toList();
-  if (pendentes.isEmpty || !await x.confirmar('Executar ${pendentes.length} trato(s) com a quantidade prevista? O estoque é baixado.')) return;
+  if (pendentes.isEmpty) {
+    x.avisar('Não há tratos pendentes hoje.');
+    return;
+  }
+  if (!await x.confirmar('Executar ${pendentes.length} trato(s) com a quantidade prevista? O estoque é baixado.')) return;
   for (final t in pendentes) {
     final erro = await x.servico.agir('confinamento/tratos/${t['id']}/executar', corpo: const {});
     if (erro != null) {
@@ -235,7 +239,12 @@ Future<void> _executarTodos(Ctx x) async {
 Future<void> _lerTodos(Ctx x) async {
   final hoje = x.c.hoje.toIso8601String().substring(0, 10);
   final lidos = x.c.lista('leituras').where((r) => '${r['data']}' == hoje).map((r) => id(r['loteId'])).toSet();
-  for (final l in x.lotes.where((l) => !lidos.contains(l.pk))) {
+  final faltam = x.lotes.where((l) => !lidos.contains(l.pk)).toList();
+  if (faltam.isEmpty) {
+    x.avisar('Todas as baias já têm leitura de cocho hoje.');
+    return;
+  }
+  for (final l in faltam) {
     var gravou = false;
     await x.formulario('Leitura de cocho — ${l.codigo}', camposLeitura, {'data': hoje, 'loteId': l.pk}, (d) async {
       final erro = await x.servico.salvar('confinamento/leituras', null, d);
