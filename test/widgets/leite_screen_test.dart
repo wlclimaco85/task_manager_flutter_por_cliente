@@ -45,6 +45,9 @@ Map<String, List<Map<String, dynamic>>> _dados() => {
       'leite/apuracao': [
         {'custoAlimentacao': 60, 'receita': 0, 'status': 'ABERTA'},
       ],
+      'leite/grupos': [
+        {'grupo': 'G9', 'litros': 300, 'vacas': 2.1476510067114094, 'custoAlimentacao': 0},
+      ],
     };
 
 class _Falso extends PecuariaService {
@@ -114,6 +117,28 @@ void main() {
       }
     });
   }
+
+  testWidgets('comparacao entre grupos mostra as vacas do grupo como numero inteiro', (tester) async {
+    tester.view.physicalSize = const Size(1400, 3000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: LeiteScreen(servico: _Falso()))));
+    await tester.pumpAndSettle();
+    final chip = find.byKey(const Key('leite-rentabilidade'));
+    await tester.scrollUntilVisible(chip, 120, scrollable: find.byType(Scrollable).first);
+    await tester.ensureVisible(chip);
+    await tester.pumpAndSettle();
+    await tester.tap(chip);
+    await tester.pumpAndSettle();
+    final aba = find.text('Comparação entre grupos');
+    await tester.ensureVisible(aba);
+    await tester.pumpAndSettle();
+    await tester.tap(aba);
+    await tester.pumpAndSettle();
+    expect(find.text('G9'), findsOneWidget);
+    expect(find.text('2.1476510067114094'), findsNothing);
+    expect(find.text('2'), findsWidgets);
+  });
 
   testWidgets('destinacao do dia soma os lancamentos e exige o motivo do descarte', (tester) async {
     tester.view.physicalSize = const Size(1400, 3000);

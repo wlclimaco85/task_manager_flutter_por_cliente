@@ -1078,7 +1078,7 @@ class _RentabilidadeState extends State<_Rentabilidade> {
               const Text('Receita e custo alimentar rateados pelos litros de cada grupo.'),
               Grade<Reg>(linhas: m.grupos, colunas: [
                 Coluna.texto('Grupo', (g) => '${g['grupo']}'),
-                Coluna.texto('Vacas', (g) => '${g['vacas'] ?? '-'}', numero: true),
+                Coluna.texto('Vacas', (g) => g['vacas'] == null ? '-' : '${n(g['vacas']).round()}', numero: true),
                 Coluna.texto('Litros/dia', (g) => nf(dias > 0 ? n(g['litros']) / dias : 0, 0), numero: true),
                 Coluna.texto('L/vaca/dia', (g) => dias > 0 && vacasDoGrupo(g) > 0 ? nf(n(g['litros']) / dias / vacasDoGrupo(g), 1) : '-', numero: true),
                 Coluna.texto('Receita/dia', (g) => moeda(dias > 0 ? porGrupo(g, m.receita) / dias : 0), numero: true),
