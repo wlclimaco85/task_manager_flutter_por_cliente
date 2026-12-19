@@ -132,18 +132,8 @@ class _DietasState extends State<_Dietas> {
               ]),
             ])),
       ],
-      Secao('Protocolos', total: x.c.lista('protocolos').length, acoes: [
-        x.novo('Fase', () => x.editar('protocolos', 'Fase do protocolo', camposProtocolo)),
-      ]),
-      Grade<Reg>(
-          linhas: [...x.c.lista('protocolos')]..sort((a, b) => '${a['codigo']}${'${a['diaInicio']}'.padLeft(4, '0')}'.compareTo('${b['codigo']}${'${b['diaInicio']}'.padLeft(4, '0')}')),
-          acoes: (p) => x.linha('protocolos', 'Fase do protocolo', camposProtocolo, p),
-          colunas: [
-            Coluna.texto('Protocolo', (p) => '${p['codigo']}'),
-            Coluna.texto('Fase', (p) => '${p['fase']}'),
-            Coluna.texto('Dias', (p) => '${p['diaInicio']} a ${p['diaFim']}'),
-            Coluna.texto('Dieta', (p) => _dieta(x, p['dietaId'])),
-          ]),
+      Secao('Protocolos', total: x.c.lista('protocolos').length),
+      x.grade('Protocolos', 'protocolos', camposProtocolo),
       Secao('Insumos', total: x.c.lista('ingredientes').length, acoes: [
         x.novo('Insumo', () => x.editar('ingredientes', 'Insumo da dieta', camposIngrediente)),
       ]),
@@ -375,17 +365,9 @@ Widget _abaManejo(Ctx x, int aba) {
   return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: switch (aba) {
     0 => [
         Secao('Leituras de cocho', total: leituras.length, acoes: [
-          x.novo('Leitura', () => x.editar('leituras', 'Leitura de cocho', camposLeitura, null, {'data': x.c.hoje.toIso8601String().substring(0, 10)})),
           OutlinedButton(onPressed: () => _lerTodos(x), child: const Text('Registrar leitura de todas as baias')),
         ]),
-        Grade<Reg>(linhas: leituras, acoes: (r) => x.linha('leituras', 'Leitura de cocho', camposLeitura, r), colunas: [
-          Coluna.texto('Data', (r) => '${dataBr(data(r['data']))} ${r['hora'] ?? ''}'),
-          Coluna.texto('Lote', (r) => x.codigoDoLote(r['loteId'])),
-          Coluna.texto('Escore', (r) => '${r['escore']} — ${escalaCocho[id(r['escore'])]?.$1 ?? ''}'),
-          Coluna.texto('Sobra kg', (r) => nf(n(r['sobraKg']), 0), numero: true),
-          Coluna.texto('Responsável', (r) => '${r['responsavel'] ?? '-'}'),
-          Coluna.texto('Observação', (r) => '${r['obs'] ?? ''}'),
-        ]),
+        x.grade('Leituras de cocho', 'leituras', camposLeitura, iniciais: {'data': x.c.hoje.toIso8601String().substring(0, 10)}),
         const SizedBox(height: 8),
         Cartao('Escala de escore de cocho',
             child: Column(children: [
@@ -453,17 +435,8 @@ Widget _abaManejo(Ctx x, int aba) {
         Grade<Reg>(linhas: _tratosDoDia(x), colunas: _colunasTrato(x), acoes: (t) => _acoesDoTrato(x, t)),
       ],
     _ => [
-        Secao('Ocorrências operacionais', total: x.c.lista('ocorrencias').length, acoes: [
-          x.novo('Ocorrência', () => x.editar('ocorrencias', 'Ocorrência operacional', camposOcorrencia, null, {'data': x.c.hoje.toIso8601String().substring(0, 10), 'status': 'Aberta'})),
-        ]),
-        Grade<Reg>(linhas: x.c.lista('ocorrencias'), acoes: (r) => x.linha('ocorrencias', 'Ocorrência', camposOcorrencia, r), colunas: [
-          Coluna.texto('Data', (r) => dataBr(data(r['data']))),
-          Coluna.texto('Lote', (r) => x.codigoDoLote(r['loteId'])),
-          Coluna.texto('Tipo', (r) => '${r['tipo']}'),
-          Coluna.texto('Descrição', (r) => '${r['descricao'] ?? ''}'),
-          Coluna.texto('Ação', (r) => '${r['acao'] ?? ''}'),
-          Coluna('Situação', (r) => selo('${r['status'] ?? 'Aberta'}')),
-        ]),
+        Secao('Ocorrências operacionais', total: x.c.lista('ocorrencias').length),
+        x.grade('Ocorrências operacionais', 'ocorrencias', camposOcorrencia, iniciais: {'data': x.c.hoje.toIso8601String().substring(0, 10), 'status': 'Aberta'}),
       ],
   });
 }

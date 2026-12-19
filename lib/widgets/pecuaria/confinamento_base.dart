@@ -5,6 +5,7 @@ import '../pecuaria_screen.dart';
 import '../pecuaria_telas.dart';
 import 'confinamento_campos.dart';
 import 'confinamento_modelo.dart';
+import 'grade_sistema.dart';
 import 'pecuaria_kit.dart';
 
 /// Acoes comuns das telas de pecuaria: cadastro, confirmacao e avisos.
@@ -79,6 +80,23 @@ class CtxBase {
     avisar(await servico.excluir(recursos[chave]!, id(r['id'])!));
     await recarregar();
   }
+
+  /// Lista de cadastro na grade e no popup padrao do sistema.
+  Widget grade(String titulo, String chave, List<Campo> campos,
+          {Map<String, dynamic> filtros = const {},
+          Map<String, dynamic> iniciais = const {},
+          Set<String> soNoFormulario = const {}}) =>
+      GradeSistema(
+        titulo: titulo,
+        caminho: recursos[chave]!,
+        servico: servico,
+        campos: campos,
+        referencias: referencias,
+        aoMudar: recarregar,
+        filtros: filtros,
+        iniciais: iniciais,
+        soNoFormulario: soNoFormulario,
+      );
 
   Widget novo(String rotulo, VoidCallback acao) => FilledButton.icon(
       onPressed: acao, icon: const Icon(Icons.add), label: Text(rotulo));

@@ -708,17 +708,8 @@ List<Widget> telaLactacoes(CtxLeite x) {
           ],
       'Curva de lactação': () => [_Curva(x)],
       'Sanidade do rebanho': () => [
-            Secao('Ocorrências sanitárias', total: sanidade.length, acoes: [
-              x.novo('Ocorrência', () => x.editar('sanidade', 'Ocorrência sanitária', camposSanidade, null, {'data': x.hojeIso})),
-            ]),
-            Grade<Reg>(linhas: sanidade, acoes: (s) => x.linha('sanidade', 'Ocorrência sanitária', camposSanidade, s), colunas: [
-              Coluna.texto('Data', (s) => dataBr(data(s['data']))),
-              Coluna.texto('Brinco', (s) => '${s['brinco'] ?? '-'}'),
-              Coluna.texto('Ocorrência', (s) => '${s['diagnostico'] ?? s['sintoma'] ?? '-'}'),
-              Coluna.texto('Medicamento', (s) => '${s['medicamento'] ?? '-'}'),
-              Coluna.texto('Carência', (s) => s['carenciaDias'] == null ? '-' : '${s['carenciaDias']} dias', numero: true),
-              Coluna.texto('Situação', (s) => '${s['status'] ?? '-'}'),
-            ]),
+            Secao('Ocorrências sanitárias', total: sanidade.length),
+            x.grade('Ocorrências sanitárias', 'sanidade', camposSanidade, iniciais: {'data': x.hojeIso}),
           ],
     }),
   ];
@@ -880,16 +871,10 @@ List<Widget> telaCustosLeite(CtxLeite x) {
     ]),
     _Abas({
       'Custos de origem': () => [
-            Secao('Custos lançados em ${_mes(m.competencia)}', total: custos.length, acoes: [
-              x.novo('Lançar', () => x.editar('custos', 'Lançamento de custo', camposCustoLeite, null, {'competencia': m.competencia, 'classe': 'Desembolso'})),
-            ]),
-            Grade<Reg>(linhas: custos, acoes: (c) => x.linha('custos', 'Custo', camposCustoLeite, c), colunas: [
-              Coluna.texto('ID', (c) => '${c['id']}'),
-              Coluna.texto('Natureza', (c) => '${c['natureza'] ?? '-'}'),
-              Coluna.texto('Classe', (c) => '${c['classe'] ?? 'Desembolso'}'),
-              Coluna.texto('Descrição', (c) => '${c['descricao']}'),
-              Coluna.texto('Valor', (c) => moeda(n(c['valor'])), numero: true),
-            ]),
+            Secao('Custos lançados em ${_mes(m.competencia)}', total: custos.length),
+            x.grade('Custos de origem', 'custos', camposCustoLeite,
+                filtros: {'competencia': m.competencia},
+                iniciais: {'competencia': m.competencia, 'classe': 'Desembolso'}),
           ],
       'Conciliação': () => [
             const Secao('Conciliação dos custos'),
@@ -902,15 +887,9 @@ List<Widget> telaCustosLeite(CtxLeite x) {
             ]),
           ],
       'Critérios de rateio': () => [
-            Secao('Critérios de rateio', total: x.lista('rateios').length, acoes: [
-              x.novo('Critério', () => x.editar('rateios', 'Critério de rateio', camposRateio)),
-            ]),
+            Secao('Critérios de rateio', total: x.lista('rateios').length),
+            x.grade('Critérios de rateio', 'rateios', camposRateio),
             const Text('Sem critério cadastrado, a natureza vai 100% para o leite. A alimentação não é rateada.'),
-            Grade<Reg>(linhas: x.lista('rateios'), acoes: (r) => x.linha('rateios', 'Critério de rateio', camposRateio, r), colunas: [
-              Coluna.texto('Natureza', (r) => '${r['natureza']}'),
-              Coluna.texto('Critério', (r) => '${r['criterio'] ?? '-'}'),
-              Coluna.texto('Entra no custo', (r) => '${nf(n(r['percentualLeite']), 1)}%', numero: true),
-            ]),
           ],
       'Atividades produtivas': () => [
             const Secao('Atividades produtivas'),

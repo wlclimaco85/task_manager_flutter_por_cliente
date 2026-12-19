@@ -76,18 +76,8 @@ List<Widget> telaDesempenho(Ctx x) {
       Coluna.texto('RC estimado', (l) => '${nf(l.rc, 1)}%', numero: true),
       Coluna.texto('@ produzidas', (l) => nf(l.arrobasProduzidas, 0), numero: true),
     ]),
-    Secao('Pesagens', total: pesagens.length, acoes: [
-      x.novo('Registrar pesagem', () => x.editar('pesagens', 'Registrar pesagem', camposPesagem, null, {'data': _hoje(x), 'tipo': 'Intermediária'})),
-    ]),
-    Grade<Reg>(linhas: pesagens, acoes: (p) => x.linha('pesagens', 'Pesagem', camposPesagem, p), colunas: [
-      Coluna.texto('Data', (p) => dataBr(data(p['data']))),
-      Coluna.texto('Lote', (p) => x.codigoDoLote(p['loteId'])),
-      Coluna.texto('Brinco', (p) => '${x.c.porId('animais', p['animalId'])?['brinco'] ?? 'lote'}'),
-      Coluna.texto('Tipo', (p) => '${p['tipo'] ?? '-'}'),
-      Coluna.texto('Cabeças', (p) => '${p['cabecas'] ?? '-'}', numero: true),
-      Coluna.texto('Peso médio', (p) => nf(n(p['pesoMedio']), 1), numero: true),
-      Coluna.texto('Jejum', (p) => '${p['jejum'] ?? '-'}'),
-    ]),
+    Secao('Pesagens', total: pesagens.length),
+    x.grade('Pesagens', 'pesagens', camposPesagem, iniciais: {'data': _hoje(x), 'tipo': 'Intermediária'}),
   ];
 }
 
@@ -265,16 +255,8 @@ class _Custos extends StatelessWidget {
             Coluna.texto('Margem %', (l) => '${nf(l.receitaProj > 0 ? l.margem * 100 / l.receitaProj : 0, 1)}%', numero: true),
             Coluna.texto('Equilíbrio R\$/@', (l) => nf(l.arrobasHoje * l.qtd > 0 ? l.total / (l.arrobasHoje * l.qtd) : 0), numero: true),
           ])),
-      Secao('Custos lançados', total: custos.length, acoes: [
-        x.novo('Custo', () => x.editar('custos', 'Lançar custo', camposCusto, null, {'competencia': _hoje(x).substring(0, 7)})),
-      ]),
-      Grade<Reg>(linhas: custos, acoes: (r) => x.linha('custos', 'Custo', camposCusto, r), colunas: [
-        Coluna.texto('Competência', (r) => '${r['competencia']}'),
-        Coluna.texto('Lote', (r) => r['loteId'] == null ? 'Fixo (rateado)' : x.codigoDoLote(r['loteId'])),
-        Coluna.texto('Natureza', (r) => '${r['natureza'] ?? '-'}'),
-        Coluna.texto('Descrição', (r) => '${r['descricao']}'),
-        Coluna.texto('Valor', (r) => moeda(n(r['valor'])), numero: true),
-      ]),
+      Secao('Custos lançados', total: custos.length),
+      x.grade('Custos lançados', 'custos', camposCusto, iniciais: {'competencia': _hoje(x).substring(0, 7)}),
       Secao('Premissas e Fórmulas', acoes: [
         OutlinedButton(
             onPressed: () {
