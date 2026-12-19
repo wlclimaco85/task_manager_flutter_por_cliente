@@ -93,7 +93,7 @@ void main() {
     await _abrir(tester, PecuariaScreen.rebanho(servico: servico), 'Movimentos');
     await tester.tap(find.text('Morte'));
     await tester.pumpAndSettle();
-    expect(find.text('Motivo da morte'), findsOneWidget);
+    expect(find.textContaining('Motivo da morte'), findsOneWidget);
     await tester.tap(find.text('SALVAR'));
     await tester.pumpAndSettle();
     expect(find.byType(FormularioPecuaria), findsOneWidget);

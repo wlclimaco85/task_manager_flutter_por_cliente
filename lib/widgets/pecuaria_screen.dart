@@ -539,7 +539,26 @@ class _FormularioPecuariaState extends State<FormularioPecuaria> {
         return TextFormField(
           key: chave,
           initialValue: _valores[c.chave]?.toString(),
-          decoration: InputDecoration(labelText: c.rotulo),
+          // Mesma decoracao dos campos de texto da grade do sistema.
+          decoration: InputDecoration(
+            labelText: c.rotulo + (c.obrigatorio ? ' *' : ''),
+            labelStyle:
+                const TextStyle(color: GridColors.textSecondary, fontSize: 13),
+            isDense: true,
+            filled: true,
+            fillColor: GridColors.inputBackground,
+            contentPadding:
+                const EdgeInsets.symmetric(vertical: 11, horizontal: 12),
+            focusedBorder: OutlineInputBorder(
+              borderSide: const BorderSide(color: GridColors.primary, width: 1.5),
+              borderRadius: BorderRadius.circular(4),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderSide:
+                  const BorderSide(color: GridColors.inputBorder, width: 1.0),
+              borderRadius: BorderRadius.circular(4),
+            ),
+          ),
           keyboardType: c.tipo == Tipo.inteiro || c.tipo == Tipo.decimal
               ? const TextInputType.numberWithOptions(
                   decimal: true, signed: true)
