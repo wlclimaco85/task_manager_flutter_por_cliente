@@ -2,6 +2,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import '../generic_grid_windows_screen.dart' show CustomAction;
 
 import 'confinamento_base.dart';
 import 'confinamento_campos.dart';
@@ -134,33 +135,25 @@ List<Widget> telaSaida(Ctx x) {
           Coluna.texto('Bloqueios', (l) => carencia.contains(l.pk) ? 'Carência sanitária' : '-'),
           Coluna('Situação', (l) => selo(l.prontoAbate ? 'Pronto para abate' : 'Em engorda')),
         ]),
-    Secao('Embarques e abates', total: embarques.length, acoes: [
-      x.novo('Planejar embarque', () => x.editar('embarques', 'Planejar embarque', camposEmbarque, null, {'data': _hoje(x), 'status': 'Planejado'})),
-    ]),
-    Grade<Reg>(
-        linhas: embarques,
-        acoes: (e) => [
-              IconButton(
-                  tooltip: 'Confirmar dados de abate',
-                  icon: const Icon(Icons.fact_check_outlined),
-                  onPressed: () => x.editar('embarques', 'Confirmar dados de abate', camposAbate, {
+    Secao('Embarques e abates', total: embarques.length),
+    x.grade('Embarques e abates', 'embarques', camposEmbarque,
+        iniciais: {'data': _hoje(x), 'status': 'Planejado'},
+        chaveDados: embarques.map((e) => e['status']).join(','),
+        acoes: () => [
+              CustomAction<Reg>(
+                  icon: Icons.fact_check_outlined,
+                  label: 'Confirmar dados de abate',
+                  onPressed: (_, e) => x.editar('embarques', 'Confirmar dados de abate', camposAbate, {
                         ...e,
                         'status': 'Abate confirmado',
                         'dtAbate': e['dtAbate'] ?? _hoje(x),
                       })),
-              ...x.linha('embarques', 'Embarque', camposEmbarque, e),
             ],
-        colunas: [
-          Coluna.texto('Data', (e) => dataBr(data(e['data']))),
-          Coluna.texto('Lote', (e) => x.codigoDoLote(e['loteId'])),
-          Coluna.texto('Cabeças', (e) => '${e['cabecas']}', numero: true),
-          Coluna.texto('Comprador', (e) => '${e['comprador'] ?? '-'}'),
-          Coluna.texto('Transportadora', (e) => '${e['transportadora'] ?? '-'}'),
-          Coluna.texto('Carcaça média', (e) => n(e['cabecas']) > 0 && n(e['pesoCarcaca']) > 0 ? nf(n(e['pesoCarcaca']) / n(e['cabecas']), 1) : '-', numero: true),
-          Coluna.texto('Tipificação', (e) => '${e['tipificacao'] ?? '-'}'),
-          Coluna.texto('Valor', (e) => e['valor'] == null ? '-' : moeda(n(e['valor'])), numero: true),
-          Coluna('Situação', (e) => selo('${e['status'] ?? 'Planejado'}')),
-        ]),
+        extras: {
+          'Carcaça média': (e) => n(e['cabecas']) > 0 && n(e['pesoCarcaca']) > 0 ? nf(n(e['pesoCarcaca']) / n(e['cabecas']), 1) : '-',
+          'Tipificação': (e) => '${e['tipificacao'] ?? '-'}',
+          'Valor': (e) => e['valor'] == null ? '-' : moeda(n(e['valor'])),
+        }),
     const Padding(
       padding: EdgeInsets.only(top: 8),
       child: Text('A saída das cabeças do rebanho acontece pela NF-e de venda autorizada.'),

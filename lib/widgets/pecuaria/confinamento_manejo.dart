@@ -2,6 +2,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import '../generic_grid_windows_screen.dart' show CustomAction;
 
 import 'confinamento_base.dart';
 import 'confinamento_campos.dart';
@@ -47,27 +48,17 @@ class _DietasState extends State<_Dietas> {
         ? const <({int produtoId, double kg, double valor})>[]
         : x.c.ingredientesDe(dieta['id'], mnCab * _cabecas);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Secao('Dietas', total: dietas.length, acoes: [
-        x.novo('Nova dieta', () => x.editar('dietas', 'Nova dieta', camposDieta, null, {'versao': 1, 'status': 'Vigente'})),
-      ]),
-      Grade<Reg>(
-          linhas: dietas,
+      Secao('Dietas', total: dietas.length),
+      x.grade('Dietas', 'dietas', camposDieta,
+          iniciais: {'versao': 1, 'status': 'Vigente'},
           aoAbrir: (d) => setState(() => _sel = id(d['id'])),
-          acoes: (d) => x.linha('dietas', 'Dieta', camposDieta, d),
-          colunas: [
-            Coluna.texto('Código', (d) => '${d['codigo']}'),
-            Coluna.texto('Versão', (d) => '${d['versao']}', numero: true),
-            Coluna.texto('Descrição', (d) => '${d['descricao']}'),
-            Coluna.texto('Fase', (d) => '${d['fase'] ?? '-'}'),
-            Coluna.texto('MS', (d) => '${nf(x.c.msDaDieta(d['id']) * 100, 1)}%', numero: true),
-            Coluna.texto('Consumo alvo', (d) => '${nf(n(d['imsAlvo']))}% PV', numero: true),
-            Coluna.texto('R\$/kg MN', (d) => nf(x.c.precoMnDaDieta(d['id']), 3), numero: true),
-            Coluna('Situação', (d) => selo('${d['status'] ?? 'Vigente'}')),
-          ]),
+          chaveDados: x.c.lista('itens').length,
+          extras: {
+            'MS': (d) => '${nf(x.c.msDaDieta(d['id']) * 100, 1)}%',
+            'R\$/kg MN': (d) => nf(x.c.precoMnDaDieta(d['id']), 3),
+          }),
       if (dieta != null) ...[
-        Secao('Composição de ${dieta['codigo']} v${dieta['versao']}', total: itens.length, acoes: [
-          x.novo('Ingrediente', () => x.editar('itens', 'Ingrediente da dieta', camposItemDieta, null, {'dietaId': dieta['id']})),
-        ]),
+        Secao('Composição de ${dieta['codigo']} v${dieta['versao']}', total: itens.length),
         Faixa([
           Indicador('Matéria seca da dieta', '${nf(ms * 100, 1)}%'),
           Indicador('Custo por kg de MN', moeda(preco)),
@@ -99,18 +90,19 @@ class _DietasState extends State<_Dietas> {
                   }),
               child: const Text('Copiar composição de')),
         ]),
-        Grade<Reg>(
-            linhas: itens,
-            acoes: (i) => x.linha('itens', 'Ingrediente da dieta', camposItemDieta, i),
-            colunas: [
-              Coluna.texto('Ingrediente', (i) => _produto(x, id(i['produtoId']) ?? 0)),
-              Coluna.texto('% da MS', (i) => nf(n(i['percentual']), 1), numero: true),
-              Coluna.texto('% da MN', (i) => nf(_kgMn(x, dieta, i) * 100, 1), numero: true),
-              Coluna.texto('kg por tonelada', (i) => nf(_kgMn(x, dieta, i) * 1000, 0), numero: true),
-              Coluna.texto('% no custo', (i) => preco > 0 ? nf(_kgMn(x, dieta, i) * n(x.c.ingrediente(i['produtoId'])?['precoKg']) * 100 / preco, 1) : '-', numero: true),
-              Coluna.texto('MS do insumo', (i) => '${nf(n(x.c.ingrediente(i['produtoId'])?['ms'] ?? 100), 1)}%', numero: true),
-              Coluna.texto('Preço/kg', (i) => moeda(n(x.c.ingrediente(i['produtoId'])?['precoKg'])), numero: true),
-            ]),
+        x.grade('Composição da dieta', 'itens', camposItemDieta,
+            filtros: {'dietaId': dieta['id']},
+            iniciais: {'dietaId': dieta['id']},
+            soNoFormulario: {'dietaId'},
+            chaveDados: '${dieta['id']}-${x.c.lista('ingredientes').length}',
+            rotulos: {'produtoId': (i) => _produto(x, id(i['produtoId']) ?? 0)},
+            extras: {
+              '% da MN': (i) => nf(_kgMn(x, dieta, i) * 100, 1),
+              'kg por tonelada': (i) => nf(_kgMn(x, dieta, i) * 1000, 0),
+              '% no custo': (i) => preco > 0 ? nf(_kgMn(x, dieta, i) * n(x.c.ingrediente(i['produtoId'])?['precoKg']) * 100 / preco, 1) : '-',
+              'MS do insumo': (i) => '${nf(n(x.c.ingrediente(i['produtoId'])?['ms'] ?? 100), 1)}%',
+              'Preço/kg': (i) => moeda(n(x.c.ingrediente(i['produtoId'])?['precoKg'])),
+            }),
         const SizedBox(height: 8),
         Cartao('Simulação de dieta — ${dieta['codigo']}',
             sub: 'Quanto preparar para um lote com este peso médio.',
@@ -134,27 +126,19 @@ class _DietasState extends State<_Dietas> {
       ],
       Secao('Protocolos', total: x.c.lista('protocolos').length),
       x.grade('Protocolos', 'protocolos', camposProtocolo),
-      Secao('Insumos', total: x.c.lista('ingredientes').length, acoes: [
-        x.novo('Insumo', () => x.editar('ingredientes', 'Insumo da dieta', camposIngrediente)),
-      ]),
-      Grade<Reg>(
-          linhas: x.c.lista('ingredientes'),
-          acoes: (i) => x.linha('ingredientes', 'Insumo da dieta', camposIngrediente, i),
-          colunas: [
-            Coluna.texto('Insumo', (i) => '${i['produtoNome'] ?? i['produtoId']}'),
-            Coluna.texto('Grupo', (i) => '${i['grupo'] ?? '-'}'),
-            Coluna.texto('MS %', (i) => nf(n(i['ms']), 1), numero: true),
-            Coluna.texto('Preço/kg', (i) => moeda(n(i['precoKg'])), numero: true),
-            Coluna.texto('PB %', (i) => nf(n(i['pb']), 1), numero: true),
-            Coluna.texto('NDT %', (i) => nf(n(i['ndt']), 1), numero: true),
-            Coluna.texto('Estoque', (i) => nf(n(i['estoque']), 0), numero: true),
-            Coluna.texto('Consumo/dia', (i) => nf(_consumoDia(x)[id(i['produtoId'])] ?? 0, 0), numero: true),
-            Coluna.texto('Dias de estoque', (i) {
+      Secao('Insumos', total: x.c.lista('ingredientes').length),
+      x.grade('Insumos', 'ingredientes', camposIngrediente,
+          chaveDados: x.c.lista('tratos').length,
+          rotulos: {'produtoId': (i) => '${i['produtoNome'] ?? i['produtoId']}'},
+          extras: {
+            'Estoque': (i) => nf(n(i['estoque']), 0),
+            'Consumo/dia': (i) => nf(_consumoDia(x)[id(i['produtoId'])] ?? 0, 0),
+            'Dias de estoque': (i) {
               final c = _consumoDia(x)[id(i['produtoId'])] ?? 0;
               return c > 0 ? nf(n(i['estoque']) / c, 0) : '-';
-            }, numero: true),
-            Coluna.texto('Valor em estoque', (i) => moeda(n(i['estoque']) * n(i['precoKg'])), numero: true),
-          ]),
+            },
+            'Valor em estoque': (i) => moeda(n(i['estoque']) * n(i['precoKg'])),
+          }),
     ]);
   }
 }
@@ -264,26 +248,20 @@ Future<void> _estornar(Ctx x, Reg t) async {
   await x.recarregar();
 }
 
-List<Widget> _acoesDoTrato(Ctx x, Reg t) => [
-      if (!_executado(t)) ...[
-        IconButton(tooltip: 'Executar', icon: const Icon(Icons.play_arrow), onPressed: () => _executar(x, t)),
-        ...x.linha('tratos', 'Trato', camposTrato, t),
-      ] else
-        IconButton(tooltip: 'Estornar', icon: const Icon(Icons.undo), onPressed: () => _estornar(x, t)),
-    ];
-
-List<Coluna<Reg>> _colunasTrato(Ctx x) => [
-      Coluna.texto('Lote', (t) => x.codigoDoLote(t['loteId'])),
-      Coluna.texto('Trato', (t) => '${t['ordem'] ?? '-'}º ${t['hora'] ?? ''}'),
-      Coluna.texto('Dieta', (t) => _dieta(x, t['dietaId'])),
-      Coluna.texto('Previsto kg', (t) => nf(n(t['kgPrevisto']), 0), numero: true),
-      Coluna.texto('Ajuste', (t) => '${nf(n(t['ajustePercentual']), 0)}%', numero: true),
-      Coluna.texto('Executado kg', (t) => t['kgExecutado'] == null ? '-' : nf(n(t['kgExecutado']), 0), numero: true),
-      Coluna.texto('Desvio %', (t) => t['kgExecutado'] == null || _previstoAjustado(t) <= 0 ? '-' : nf((n(t['kgExecutado']) / _previstoAjustado(t) - 1) * 100, 1), numero: true),
-      Coluna.texto('Vagão', (t) => '${t['vagao'] ?? '-'}'),
-      Coluna.texto('Operador', (t) => '${t['operador'] ?? '-'}'),
-      Coluna('Situação', (t) => selo('${t['status'] ?? 'Planejado'}')),
-    ];
+/// Tratos de hoje na grade do sistema; Executar e Estornar sao acoes da linha.
+Widget _gradeTratos(Ctx x) => x.grade('Tratos', 'tratos', camposTrato,
+    filtros: {'data': x.c.hoje.toIso8601String().substring(0, 10)},
+    iniciais: {'data': x.c.hoje.toIso8601String().substring(0, 10)},
+    chaveDados: '${x.c.lista('tratos').length}-${x.c.lista('tratos').where(_executado).length}',
+    acoes: () => [
+          CustomAction<Reg>(icon: Icons.play_arrow, label: 'Executar', isVisible: (t) => !_executado(t), onPressed: (_, t) => _executar(x, t)),
+          CustomAction<Reg>(icon: Icons.undo, label: 'Estornar', isVisible: _executado, onPressed: (_, t) => _estornar(x, t)),
+        ],
+    extras: {
+      'Executado kg': (t) => t['kgExecutado'] == null ? '-' : nf(n(t['kgExecutado']), 0),
+      'Desvio %': (t) => t['kgExecutado'] == null || _previstoAjustado(t) <= 0 ? '-' : nf((n(t['kgExecutado']) / _previstoAjustado(t) - 1) * 100, 1),
+      'Situação': (t) => '${t['status'] ?? 'Planejado'}',
+    });
 
 // ---------------------------------------------- 5. planejamento de tratos
 List<Widget> telaTratos(Ctx x) {
@@ -311,7 +289,7 @@ List<Widget> telaTratos(Ctx x) {
       OutlinedButton(onPressed: () => _gerarPlano(x, comCocho: true), child: const Text('Gerar aplicando a leitura de cocho')),
       OutlinedButton(onPressed: () => _executarTodos(x), child: const Text('Executar tratos')),
     ]),
-    Grade<Reg>(linhas: tratos, colunas: _colunasTrato(x), acoes: (t) => _acoesDoTrato(x, t)),
+    _gradeTratos(x),
     const SizedBox(height: 8),
     Cartao('Ordem de preparo e distribuição',
         sub: 'Total de cada ingrediente para os tratos de hoje.',
@@ -432,7 +410,7 @@ Widget _abaManejo(Ctx x, int aba) {
       ],
     2 => [
         const Secao('Execução dos tratos de hoje'),
-        Grade<Reg>(linhas: _tratosDoDia(x), colunas: _colunasTrato(x), acoes: (t) => _acoesDoTrato(x, t)),
+        _gradeTratos(x),
       ],
     _ => [
         Secao('Ocorrências operacionais', total: x.c.lista('ocorrencias').length),
@@ -453,40 +431,31 @@ List<Widget> telaSanidade(Ctx x) {
       Indicador('Custo sanitário', moeda(registros.fold<double>(0, (a, r) => a + n(r['custo'])))),
       Indicador('Mortes', '${t.mortos}', sub: '${nf(t.mortalidade)}% dos entrados', tom: t.mortalidade > 1.5 ? Tom.ruim : Tom.neutro),
     ]),
-    Secao('Ocorrências sanitárias', total: registros.length, acoes: [
-      x.novo('Ocorrência', () => x.editar('sanidade', 'Ocorrência sanitária', camposSanidade, null, {'data': x.c.hoje.toIso8601String().substring(0, 10), 'status': 'Em tratamento'})),
-    ]),
-    Grade<Reg>(
-        linhas: registros,
-        acoes: (r) => [
-              if (r['status'] == 'Em tratamento')
-                IconButton(
-                    tooltip: 'Encerrar tratamento',
-                    icon: const Icon(Icons.check_circle_outline),
-                    onPressed: () async {
-                      if (!await x.confirmar('Encerrar o tratamento?')) return;
-                      x.avisar(await x.servico.salvar('confinamento/sanidade', id(r['id']), {...r, 'status': 'Encerrado'}));
-                      await x.recarregar();
-                    }),
-              ...x.linha('sanidade', 'Ocorrência sanitária', camposSanidade, r),
+    Secao('Ocorrências sanitárias', total: registros.length),
+    x.grade('Ocorrências sanitárias', 'sanidade', camposSanidade,
+        iniciais: {'data': x.c.hoje.toIso8601String().substring(0, 10), 'status': 'Em tratamento'},
+        chaveDados: registros.where((r) => r['status'] == 'Em tratamento').length,
+        acoes: () => [
+              CustomAction<Reg>(
+                  icon: Icons.check_circle_outline,
+                  label: 'Encerrar tratamento',
+                  isVisible: (r) => r['status'] == 'Em tratamento',
+                  onPressed: (_, r) async {
+                    if (!await x.confirmar('Encerrar o tratamento?')) return;
+                    x.avisar(await x.servico.salvar('confinamento/sanidade', id(r['id']), {...r, 'status': 'Encerrado'}));
+                    await x.recarregar();
+                  }),
             ],
-        colunas: [
-          Coluna.texto('Data', (r) => dataBr(data(r['data']))),
-          Coluna.texto('Lote', (r) => x.codigoDoLote(r['loteId'])),
-          Coluna.texto('Brinco', (r) => '${r['brinco'] ?? '-'}'),
-          Coluna.texto('Diagnóstico', (r) => '${r['diagnostico'] ?? r['sintoma'] ?? '-'}'),
-          Coluna.texto('Medicamento', (r) => '${r['medicamento'] ?? '-'} ${r['dose'] ?? ''}'),
-          Coluna.texto('Liberação', (r) {
+        extras: {
+          'Liberação': (r) {
             final d = data(r['data']);
             return d == null || n(r['carenciaDias']) == 0 ? '-' : dataBr(d.add(Duration(days: n(r['carenciaDias']).toInt())));
-          }),
-          Coluna.texto('Retorno', (r) => dataBr(data(r['retorno']))),
-          Coluna.texto('Dias em tratamento', (r) {
+          },
+          'Dias em tratamento': (r) {
             final d = data(r['data']);
             return d == null || r['status'] != 'Em tratamento' ? '-' : '${diasEntre(d, x.c.hoje)}';
-          }, numero: true),
-          Coluna('Situação', (r) => selo('${r['status'] ?? 'Encerrado'}')),
-        ]),
+          },
+        }),
     Secao('Mortalidade', total: mortes.length),
     const Text('A morte é registrada em Rebanho > Movimentos > Morte, que gera a NF-e de baixa.'),
     Faixa([

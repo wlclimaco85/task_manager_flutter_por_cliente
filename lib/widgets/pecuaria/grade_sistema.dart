@@ -40,6 +40,19 @@ class GradeSistema extends StatefulWidget {
   final Map<String, dynamic> filtros;
   final Map<String, dynamic> iniciais;
 
+  /// Colunas calculadas (rotulo -> valor da linha), so leitura na grade.
+  final Map<String, String Function(Reg)> extras;
+
+  /// Texto da grade para um campo (ex.: nome do produto no lugar do id).
+  final Map<String, String Function(Reg)> rotulos;
+
+  /// Muda quando os dados de que as colunas calculadas dependem mudam.
+  final Object? chaveDados;
+
+  /// Botoes por linha (executar, encerrar, confirmar...) e toque na linha.
+  final List<CustomAction<Reg>> Function()? acoes;
+  final void Function(Reg linha)? aoAbrir;
+
   /// Chamado depois de gravar, para recalcular os indicadores da tela.
   final Future<void> Function() aoMudar;
   final double altura;
@@ -53,6 +66,11 @@ class GradeSistema extends StatefulWidget {
     required this.referencias,
     required this.aoMudar,
     this.soNoFormulario = const {},
+    this.extras = const {},
+    this.rotulos = const {},
+    this.chaveDados,
+    this.acoes,
+    this.aoAbrir,
     this.filtros = const {},
     this.iniciais = const {},
     this.altura = 560,
@@ -72,6 +90,8 @@ class _GradeSistemaState extends State<GradeSistema> {
   PecuariaService get servico => widget.servico;
   List<Campo> get campos => widget.campos;
   Set<String> get soNoFormulario => widget.soNoFormulario;
+  Map<String, String Function(Reg)> get extras => widget.extras;
+  Map<String, String Function(Reg)> get rotulos => widget.rotulos;
   Map<String, List<Reg>> get referencias => widget.referencias;
   Map<String, dynamic> get filtros => widget.filtros;
   Map<String, dynamic> get iniciais => widget.iniciais;
@@ -79,6 +99,7 @@ class _GradeSistemaState extends State<GradeSistema> {
   double get altura => widget.altura;
 
   static const _rotulo = '__rotulo_';
+  static const _extra = '__extra_';
 
   String get _base => '${ApiLinks.baseUrl}/api/pecuaria/$caminho';
 
@@ -108,7 +129,9 @@ class _GradeSistemaState extends State<GradeSistema> {
         return FieldConfigWindows(
           label: c.rotulo,
           fieldName: c.chave,
-          displayFieldName: c.tipo == Tipo.referencia ? '$_rotulo${c.chave}' : null,
+          displayFieldName: c.tipo == Tipo.referencia || rotulos.containsKey(c.chave)
+              ? '$_rotulo${c.chave}'
+              : null,
           fieldType: FieldType.dropdown,
           dropdownOptions: _opcoes(c),
           isRequired: c.obrigatorio,
@@ -120,6 +143,7 @@ class _GradeSistemaState extends State<GradeSistema> {
         return FieldConfigWindows(
           label: c.rotulo,
           fieldName: c.chave,
+          displayFieldName: rotulos.containsKey(c.chave) ? '$_rotulo${c.chave}' : null,
           fieldType: FieldType.dropdown,
           isRequired: c.obrigatorio,
           isInGrid: naGrade,
@@ -163,13 +187,19 @@ class _GradeSistemaState extends State<GradeSistema> {
           .firstOrNull;
       r['$_rotulo${c.chave}'] = alvo == null ? '' : rotuloDaReferencia(alvo);
     }
+    for (final e in rotulos.entries) {
+      r['$_rotulo${e.key}'] = e.value(r);
+    }
+    for (final e in extras.entries) {
+      r['$_extra${e.key}'] = e.value(r);
+    }
     return r;
   }
 
   /// Tira o texto auxiliar das referencias antes de enviar ao servidor.
   Map<String, dynamic> _limpar(Map<String, dynamic> r) => {
         for (final e in r.entries)
-          if (!e.key.startsWith(_rotulo)) e.key: e.value
+          if (!e.key.startsWith(_rotulo) && !e.key.startsWith(_extra)) e.key: e.value
       };
 
   @override
@@ -179,7 +209,7 @@ class _GradeSistemaState extends State<GradeSistema> {
       child: SizedBox(
       height: altura,
       child: GenericGridScreen<Reg>(
-        key: ValueKey('grade-$caminho-${servico.parceiroId}-$filtros'),
+        key: ValueKey('grade-$caminho-${servico.parceiroId}-$filtros-${widget.chaveDados}'),
         title: titulo,
         showAppBar: false,
         fetchEndpoint: '$_base$_consulta',
@@ -190,7 +220,18 @@ class _GradeSistemaState extends State<GradeSistema> {
         toJson: (r) => r,
         transformFormData: _limpar,
         hasPermission: (_) => true,
-        FieldConfigWindowss: [for (final c in campos) _config(c)],
+        FieldConfigWindowss: [
+          for (final c in campos) _config(c),
+          for (final e in extras.keys)
+            FieldConfigWindows(
+                label: e,
+                fieldName: '$_extra$e',
+                isInForm: false,
+                isFilterable: false,
+                isSortable: false),
+        ],
+        customActions: widget.acoes,
+        onItemTap: widget.aoAbrir == null ? null : (r, _) => widget.aoAbrir!(r),
         storageKey: 'pecuaria_$caminho',
         additionalFormData: iniciais.isEmpty ? null : iniciais,
         exportConfig: ExportConfig(

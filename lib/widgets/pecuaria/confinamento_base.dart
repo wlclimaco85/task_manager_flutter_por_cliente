@@ -5,6 +5,7 @@ import '../pecuaria_screen.dart';
 import '../pecuaria_telas.dart';
 import 'confinamento_campos.dart';
 import 'confinamento_modelo.dart';
+import '../generic_grid_windows_screen.dart' show CustomAction;
 import 'grade_sistema.dart';
 import 'pecuaria_kit.dart';
 
@@ -85,7 +86,12 @@ class CtxBase {
   Widget grade(String titulo, String chave, List<Campo> campos,
           {Map<String, dynamic> filtros = const {},
           Map<String, dynamic> iniciais = const {},
-          Set<String> soNoFormulario = const {}}) =>
+          Set<String> soNoFormulario = const {},
+          Map<String, String Function(Reg)> extras = const {},
+          Map<String, String Function(Reg)> rotulos = const {},
+          Object? chaveDados,
+          List<CustomAction<Reg>> Function()? acoes,
+          void Function(Reg linha)? aoAbrir}) =>
       GradeSistema(
         titulo: titulo,
         caminho: recursos[chave]!,
@@ -96,6 +102,11 @@ class CtxBase {
         filtros: filtros,
         iniciais: iniciais,
         soNoFormulario: soNoFormulario,
+        extras: extras,
+        rotulos: rotulos,
+        chaveDados: chaveDados,
+        acoes: acoes,
+        aoAbrir: aoAbrir,
       );
 
   Widget novo(String rotulo, VoidCallback acao) => FilledButton.icon(

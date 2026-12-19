@@ -2,6 +2,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import '../generic_grid_windows_screen.dart' show CustomAction;
 
 import 'confinamento_base.dart';
 import 'confinamento_campos.dart';
@@ -128,7 +129,6 @@ List<Widget> telaCurrais(Ctx x) {
     ]),
     Secao('Mapa de Ocupação', total: baias.length, acoes: [
       x.novo('Curral', () => x.editar('locais', 'Novo curral', camposCurral, null, {'tipo': 'CURRAL'})),
-      x.novo('Baia', () => x.editar('locais', 'Nova baia', camposBaia, null, {'tipo': 'BAIA', 'status': 'Ativa'})),
     ]),
     for (final curral in x.c.currais)
       () {
@@ -151,20 +151,24 @@ List<Widget> telaCurrais(Ctx x) {
         );
       }(),
     const Secao('Baias'),
-    Grade<Ocupacao>(
-        linhas: ocupacoes,
-        acoes: (o) => x.linha('locais', 'Baia', camposBaia, o.local),
-        colunas: [
-          Coluna.texto('Baia', (o) => '${o.local['codigo']}'),
-          Coluna.texto('Curral', (o) => '${x.c.porId('locais', o.local['paiId'])?['codigo'] ?? '-'}'),
-          Coluna.texto('Capacidade', (o) => '${o.cap}', numero: true),
-          Coluna.texto('Alojados', (o) => '${o.qtd}', numero: true),
-          Coluna.texto('m²/cab', (o) => o.qtd > 0 ? nf(n(o.local['area']) / o.qtd) : '-', numero: true),
-          Coluna.texto('cm cocho/cab', (o) => o.qtd > 0 ? nf(n(o.local['cocho']) * 100 / o.qtd, 0) : '-', numero: true),
-          Coluna.texto('Bebedouros', (o) => '${o.local['bebedouros'] ?? '-'}', numero: true),
-          Coluna.texto('Lotes', (o) => o.lotes.map((l) => l.codigo).join(', ')),
-          Coluna('Situação', (o) => selo(o.situacao)),
-        ]),
+    x.grade('Baias', 'locais', camposBaia,
+        filtros: {'tipo': 'BAIA'},
+        iniciais: {'tipo': 'BAIA', 'status': 'Ativa'},
+        soNoFormulario: {'tipo', 'descricao', 'cocho'},
+        chaveDados: ocupacoes.map((o) => '${o.qtd}/${o.cap}').join(','),
+        extras: {
+          'Alojados': (b) => '${x.c.ocupacao(b).qtd}',
+          'm²/cab': (b) {
+            final o = x.c.ocupacao(b);
+            return o.qtd > 0 ? nf(n(b['area']) / o.qtd) : '-';
+          },
+          'cm cocho/cab': (b) {
+            final o = x.c.ocupacao(b);
+            return o.qtd > 0 ? nf(n(b['cocho']) * 100 / o.qtd, 0) : '-';
+          },
+          'Lotes': (b) => x.c.ocupacao(b).lotes.map((l) => l.codigo).join(', '),
+          'Ocupação': (b) => x.c.ocupacao(b).situacao,
+        }),
   ];
 }
 
@@ -193,24 +197,28 @@ Widget _baia(Ctx x, Ocupacao o) {
 List<Widget> telaLotes(Ctx x) {
   final sel = x.loteSel == null ? null : x.c.lote(x.loteSel);
   return [
-    Secao('Lotes de Confinamento', total: x.lotes.length, acoes: [
-      x.novo('Novo lote', () => x.editar('lotes', 'Novo lote de confinamento', camposLote, null, {'tipo': 'CONFINAMENTO'})),
-    ]),
-    Grade<Lote>(
-        linhas: x.lotes,
-        aoAbrir: (l) => x.irPara('lotes', l.pk),
-        acoes: (l) => [
-              IconButton(tooltip: 'Transferir de baia', icon: const Icon(Icons.swap_horiz), onPressed: () => x.transferir(l)),
-              ...x.linha('lotes', 'Lote', camposLote, l.reg),
+    Secao('Lotes de Confinamento', total: x.lotes.length),
+    x.grade('Lotes de Confinamento', 'lotes', camposLote,
+        filtros: {'tipo': 'CONFINAMENTO'},
+        iniciais: {'tipo': 'CONFINAMENTO'},
+        soNoFormulario: {'tipo', 'localId', 'qtdEntrada', 'categoria', 'pesoEntrada', 'protocolo', 'dietaId', 'pesoAlvo', 'origem', 'arrobaCompra', 'rcEntrada', 'obs'},
+        chaveDados: x.lotes.map((l) => '${l.pk}:${l.qtd}:${l.status}').join(','),
+        aoAbrir: (l) => x.irPara('lotes', id(l['id']) ?? 0),
+        acoes: () => [
+              CustomAction<Reg>(
+                  icon: Icons.swap_horiz,
+                  label: 'Transferir de baia',
+                  onPressed: (_, l) {
+                    final lote = x.c.lote(l['id']);
+                    if (lote != null) x.transferir(lote);
+                  }),
             ],
-        colunas: [
-          Coluna.texto('Lote', (l) => l.codigo),
-          Coluna.texto('Descrição', (l) => l.descricao),
-          Coluna.texto('Entrada', (l) => dataBr(l.entrada)),
-          Coluna.texto('Cabeças', (l) => '${l.qtd} / ${l.qtdEnt}', numero: true),
-          Coluna.texto('Raça', (l) => '${l.reg['raca'] ?? '-'}'),
-          Coluna('Situação', (l) => selo(l.status)),
-        ]),
+        extras: {
+          'Cabeças': (l) {
+            final lote = x.c.lote(l['id']);
+            return lote == null ? '-' : '${lote.qtd} / ${lote.qtdEnt}';
+          },
+        }),
     if (sel != null) _FichaDoLote(x, sel),
   ];
 }

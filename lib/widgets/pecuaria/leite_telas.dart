@@ -5,6 +5,7 @@ import 'dart:convert';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import '../generic_grid_windows_screen.dart' show CustomAction;
 
 import '../../services/pecuaria_service.dart';
 import '../../utils/app_logger.dart';
@@ -278,6 +279,13 @@ class _Abas extends StatelessWidget {
 String _l(num v) => '${nf(v, 0)} L';
 String _rs(double v) => 'R\$ ${nf(v, 4)}';
 String _mes(String c) => '${c.substring(5)}/${c.substring(0, 4)}';
+Vaca? _vacaDa(Leite m, Reg lactacao) {
+  for (final v in m.vacas) {
+    if (id(v.lactacao['id']) == id(lactacao['id'])) return v;
+  }
+  return null;
+}
+
 String _opc(dynamic v, [int casas = 2]) => v == null ? '-' : nf(n(v), casas);
 
 /// Barras horizontais de participacao.
@@ -464,17 +472,12 @@ class _PortalState extends State<_Portal> {
                   ]),
             ],
         'Produção por grupo': () => [
-              Secao('Apontamento de produção por grupo', total: doGrupo.length, acoes: [
-                x.novo('Apontar', () => x.editar('producoes', 'Produção por grupo', camposGrupo, null, {'data': x.hojeIso, 'modalidade': 'GRUPO'})),
-              ]),
-              Grade<Reg>(linhas: doGrupo, acoes: (p) => x.linha('producoes', 'Produção', camposGrupo, p), colunas: [
-                Coluna.texto('Data', (p) => dataBr(data(p['data']))),
-                Coluna.texto('Grupo', (p) => x.grupo(p['loteId'])),
-                Coluna.texto('Ordenha', (p) => '${p['periodo'] ?? '-'}'),
-                Coluna.texto('Ordenhadas', (p) => '${p['vacas'] ?? '-'}', numero: true),
-                Coluna.texto('Litros', (p) => nf(n(p['litros']), 1), numero: true),
-                Coluna.texto('L/vaca', (p) => n(p['vacas']) > 0 ? nf(n(p['litros']) / n(p['vacas']), 1) : '-', numero: true),
-              ]),
+              Secao('Apontamento de produção por grupo', total: doGrupo.length),
+              x.grade('Produção por grupo', 'producoes', camposGrupo,
+                  filtros: {'modalidade': 'GRUPO', 'data': m.competencia, if (_filtro != null) 'loteId': _filtro},
+                  iniciais: {'data': x.hojeIso, 'modalidade': 'GRUPO'},
+                  chaveDados: doGrupo.length,
+                  extras: {'L/vaca': (p) => n(p['vacas']) > 0 ? nf(n(p['litros']) / n(p['vacas']), 1) : '-'}),
               const Secao('Produção por grupo calculada pelo controle individual'),
               Grade<({String dia, int grupo, double litros, int vacas})>(
                   linhas: calculada.values.toList(),
@@ -506,12 +509,10 @@ class _PortalState extends State<_Portal> {
                 Coluna.texto('Diferença', (d) => nf(total(porDia[d]!) - destinado(d), 0), numero: true),
               ]),
               const Secao('Lançamentos'),
-              Grade<Reg>(linhas: [for (final d in dias) ...porDia[d]!], acoes: (p) => x.linha('producoes', 'Produção', camposTanque, p), colunas: [
-                Coluna.texto('Data', (p) => dataBr(data(p['data']))),
-                Coluna.texto('Ordenha', (p) => '${p['periodo'] ?? '-'}'),
-                Coluna.texto('Litros', (p) => nf(n(p['litros']), 1), numero: true),
-                Coluna.texto('Observações', (p) => '${p['obs'] ?? '-'}'),
-              ]),
+              x.grade('Lançamentos de tanque', 'producoes', camposTanque,
+                  filtros: {'modalidade': 'TANQUE', 'data': m.competencia},
+                  iniciais: {'data': x.hojeIso, 'modalidade': 'TANQUE'},
+                  chaveDados: porDia.values.fold<int>(0, (a, v) => a + v.length)),
             ],
         'Importação e integração': () => [
               const Secao('Importação de volumes'),
@@ -628,75 +629,72 @@ List<Widget> telaLactacoes(CtxLeite x) {
     ]),
     _Abas({
       'Controle de lactação': () => [
-            Secao('Lactações', total: m.vacas.length, acoes: [x.novo('Lactação', () => x.editar('lactacoes', 'Lactação', camposLactacao))]),
-            Grade<Vaca>(
-                linhas: m.vacas,
-                acoes: (v) => [
-                      if (!v.seca)
-                        TextButton(
-                            onPressed: () => x.formulario('Secagem de vaca', camposSecagem, {'secagem': x.hojeIso},
-                                (d) => x.servico.salvar('leite/lactacoes', id(v.lactacao['id']), {...v.lactacao, ...d})),
-                            child: const Text('Secar')),
-                      TextButton(
-                          onPressed: () => x.formulario('Movimentação entre grupos produtivos', camposMovimentarGrupo, {'data': x.hojeIso}, (d) async {
-                                final erro = await x.servico.salvar('rebanho/animais', id(v.animal['id']), {...v.animal, 'loteId': d['paraLoteId']});
-                                return erro ?? await x.servico.salvar('leite/movimentacoes-grupo', null, {...d, 'animalId': v.animal['id'], 'deLoteId': v.animal['loteId']});
-                              }),
-                          child: const Text('Mudar grupo')),
-                      ...x.linha('lactacoes', 'Lactação', camposLactacao, v.lactacao),
+            Secao('Lactações', total: m.vacas.length),
+            x.grade('Lactações', 'lactacoes', camposLactacao,
+                soNoFormulario: {'obs'},
+                chaveDados: m.vacas.map((v) => '${v.lactacao['id']}:${v.seca}:${v.animal['loteId']}').join(','),
+                acoes: () => [
+                      CustomAction<Reg>(
+                          icon: Icons.stop_circle_outlined,
+                          label: 'Secar',
+                          isVisible: (r) => _vacaDa(m, r)?.seca == false,
+                          onPressed: (_, r) {
+                            final v = _vacaDa(m, r);
+                            if (v == null) return;
+                            x.formulario('Secagem de vaca', camposSecagem, {'secagem': x.hojeIso},
+                                (d) => x.servico.salvar('leite/lactacoes', id(v.lactacao['id']), {...v.lactacao, ...d}));
+                          }),
+                      CustomAction<Reg>(
+                          icon: Icons.swap_horiz,
+                          label: 'Mudar grupo',
+                          isVisible: (r) => _vacaDa(m, r) != null,
+                          onPressed: (_, r) {
+                            final v = _vacaDa(m, r);
+                            if (v == null) return;
+                            x.formulario('Movimentação entre grupos produtivos', camposMovimentarGrupo, {'data': x.hojeIso}, (d) async {
+                              final erro = await x.servico.salvar('rebanho/animais', id(v.animal['id']), {...v.animal, 'loteId': d['paraLoteId']});
+                              return erro ?? await x.servico.salvar('leite/movimentacoes-grupo', null, {...d, 'animalId': v.animal['id'], 'deLoteId': v.animal['loteId']});
+                            });
+                          }),
                     ],
-                colunas: [
-                  Coluna.texto('Brinco', (v) => v.brinco),
-                  Coluna.texto('Raça', (v) => '${v.animal['raca'] ?? '-'}'),
-                  Coluna.texto('Grupo', (v) => x.grupo(v.animal['loteId'])),
-                  Coluna('Estado', (v) => Selo(v.seca ? 'Seca' : 'Em lactação', tom: v.seca ? Tom.neutro : Tom.bom)),
-                  Coluna.texto('Lactação', (v) => '${v.lactacao['numero'] ?? '-'}', numero: true),
-                  Coluna.texto('Data do parto', (v) => dataBr(data(v.lactacao['parto']))),
-                  Coluna.texto('DEL', (v) => '${v.del}', numero: true),
-                  Coluna.texto('Controles', (v) => '${controles.where((c) => c.animal == id(v.animal['id'])).length}', numero: true),
-                  Coluna.texto('Última medição', (v) {
+                extras: {
+                  'Raça': (r) => '${_vacaDa(m, r)?.animal['raca'] ?? '-'}',
+                  'Grupo': (r) => x.grupo(_vacaDa(m, r)?.animal['loteId']),
+                  'Estado': (r) => _vacaDa(m, r)?.seca == true ? 'Seca' : 'Em lactação',
+                  'DEL': (r) => '${_vacaDa(m, r)?.del ?? '-'}',
+                  'Controles': (r) => '${controles.where((c) => c.animal == id(r['animalId'])).length}',
+                  'Última medição': (r) {
                     for (final c in controles) {
-                      if (c.animal == id(v.animal['id'])) return '${nf(c.total, 1)} L em ${dataBr(data(c.dia))}';
+                      if (c.animal == id(r['animalId'])) return '${nf(c.total, 1)} L em ${dataBr(data(c.dia))}';
                     }
                     return '-';
-                  }),
-                  Coluna.texto('Produção medida', (v) => nf(controles.where((c) => c.animal == id(v.animal['id'])).fold<double>(0, (a, c) => a + c.total), 0), numero: true),
-                  Coluna.texto('Produção estimada', (v) {
-                    final seus = controles.where((c) => c.animal == id(v.animal['id'])).toList();
-                    return seus.isEmpty ? '-' : nf(seus.fold(0.0, (a, c) => a + c.total) / seus.length * v.del, 0);
-                  }, numero: true),
-                  Coluna.texto('CCS individual', (v) => '${m.ultimoLaudoDaVaca(v.animal['id'])?['ccs'] ?? '-'}', numero: true),
-                  Coluna.texto('Secagem prevista', (v) => dataBr(data(v.lactacao['secagemPrevista']))),
-                  Coluna.texto('Data de secagem', (v) => dataBr(data(v.lactacao['secagem']))),
-                  Coluna.texto('Motivo da secagem', (v) => '${v.lactacao['motivoSecagem'] ?? '-'}'),
-                ]),
+                  },
+                  'Produção medida': (r) => nf(controles.where((c) => c.animal == id(r['animalId'])).fold<double>(0, (a, c) => a + c.total), 0),
+                  'Produção estimada': (r) {
+                    final seus = controles.where((c) => c.animal == id(r['animalId'])).toList();
+                    final del = _vacaDa(m, r)?.del ?? 0;
+                    return seus.isEmpty ? '-' : nf(seus.fold(0.0, (a, c) => a + c.total) / seus.length * del, 0);
+                  },
+                  'CCS individual': (r) => '${m.ultimoLaudoDaVaca(r['animalId'])?['ccs'] ?? '-'}',
+                }),
           ],
       'Grupos produtivos': () => [
-            Secao('Grupos produtivos', total: gruposLeite.length, acoes: [
-              x.novo('Grupo', () => x.formulario('Novo grupo', camposGrupoLeite, {'tipo': 'LEITE'}, (d) => x.servico.salvar('rebanho/lotes', null, d))),
-            ]),
-            Grade<Reg>(
-                linhas: gruposLeite,
-                acoes: (g) => [
-                      IconButton(
-                          tooltip: 'Editar',
-                          icon: const Icon(Icons.edit_outlined),
-                          onPressed: () => x.formulario('Grupo', camposGrupoLeite, g, (d) => x.servico.salvar('rebanho/lotes', id(g['id']), {...g, ...d}))),
-                    ],
-                colunas: [
-                  Coluna.texto('Grupo', (g) => '${g['codigo']} — ${g['descricao']}'),
-                  Coluna.texto('Atividade', (g) => '${g['atividade'] ?? '-'}'),
-                  Coluna.texto('Animais', (g) => '${x.lista('animais').where((a) => id(a['loteId']) == id(g['id'])).length}', numero: true),
-                  Coluna.texto('Em lactação', (g) => '${emLactacao(g)}', numero: true),
-                  Coluna.texto('Ordenhas', (g) => '${g['ordenhas'] ?? '-'}', numero: true),
-                  Coluna.texto('Produção/dia', (g) => nf(producaoDoGrupo(g), 0), numero: true),
-                  Coluna.texto('L/vaca/dia', (g) => emLactacao(g) > 0 ? nf(producaoDoGrupo(g) / emLactacao(g), 1) : '-', numero: true),
-                  Coluna.texto('Meta', (g) => _opc(g['metaLitros'], 1), numero: true),
-                  Coluna.texto('DEL médio', (g) {
+            Secao('Grupos produtivos', total: gruposLeite.length),
+            x.grade('Grupos produtivos', 'lotes', camposGrupoLeite,
+                filtros: {'tipo': 'LEITE'},
+                iniciais: {'tipo': 'LEITE'},
+                soNoFormulario: {'tipo'},
+                chaveDados: m.vacas.map((v) => '${v.animal['id']}:${v.animal['loteId']}').join(','),
+                extras: {
+                  'Animais': (g) => '${x.lista('animais').where((a) => id(a['loteId']) == id(g['id'])).length}',
+                  'Em lactação': (g) => '${emLactacao(g)}',
+                  'Produção/dia': (g) => nf(producaoDoGrupo(g), 0),
+                  'L/vaca/dia': (g) => emLactacao(g) > 0 ? nf(producaoDoGrupo(g) / emLactacao(g), 1) : '-',
+                  'DEL médio': (g) {
                     final v = m.lactantes.where((v) => id(v.animal['loteId']) == id(g['id'])).toList();
                     return v.isEmpty ? '-' : nf(v.fold<int>(0, (a, c) => a + c.del) / v.length, 0);
-                  }, numero: true),
-                ]),
+                  },
+                }),
             Secao('Movimentação entre grupos produtivos', total: movimentos.length),
             Grade<Reg>(linhas: movimentos, colunas: [
               Coluna.texto('Data', (r) => dataBr(data(r['data']))),
@@ -821,16 +819,11 @@ List<Widget> telaLaudos(CtxLeite x) {
           ],
       'Qualidade e remuneração': () => [
             Secao('Faixas de remuneração', total: x.lista('faixas').length, acoes: [
-              x.novo('Faixa', () => x.editar('faixas', 'Faixa de remuneração', camposFaixa)),
               OutlinedButton(onPressed: () => _editarPolitica(x), child: const Text('Metas e preço')),
             ]),
-            Grade<Reg>(linhas: x.lista('faixas'), acoes: (f) => x.linha('faixas', 'Faixa', camposFaixa, f), colunas: [
-              Coluna.texto('Indicador', (f) => '${f['indicador']}'),
-              Coluna.texto('De', (f) => _opc(f['de']), numero: true),
-              Coluna.texto('Até', (f) => _opc(f['ate']), numero: true),
-              Coluna.texto('Por litro', (f) => _rs(n(f['ajusteLitro'])), numero: true),
-              Coluna('Na competência', (f) => m.remuneracao.any((r) => r.faixa['id'] == f['id']) ? const Selo('Aplicada', tom: Tom.bom) : const Text('-')),
-            ]),
+            x.grade('Faixas de remuneração', 'faixas', camposFaixa,
+                chaveDados: m.remuneracao.length,
+                extras: {'Na competência': (f) => m.remuneracao.any((r) => r.faixa['id'] == f['id']) ? 'Aplicada' : '-'}),
           ],
     }),
   ];
