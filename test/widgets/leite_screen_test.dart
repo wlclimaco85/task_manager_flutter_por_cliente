@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:task_manager_flutter/services/pecuaria_service.dart';
 import 'package:task_manager_flutter/widgets/pecuaria/leite_modelo.dart';
+import 'package:task_manager_flutter/widgets/pecuaria/grade_sistema.dart';
 import 'package:task_manager_flutter/widgets/pecuaria/leite_screen.dart';
 import 'package:task_manager_flutter/widgets/searchable_dropdown.dart';
 
@@ -118,6 +119,37 @@ void main() {
       }
     });
   }
+
+  testWidgets('controle individual e laudos usam a grade do sistema com o filtro certo', (tester) async {
+    tester.view.physicalSize = const Size(1400, 3000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: LeiteScreen(servico: _Falso()))));
+    await tester.pumpAndSettle();
+    Future<void> abrir(String chave) async {
+      final chip = find.byKey(Key('leite-$chave'));
+      await tester.scrollUntilVisible(chip, 120, scrollable: find.byType(Scrollable).first);
+      await tester.ensureVisible(chip);
+      await tester.pumpAndSettle();
+      await tester.tap(chip);
+      await tester.pumpAndSettle();
+    }
+
+    GradeSistema grade() => tester.widget<GradeSistema>(find.byType(GradeSistema));
+
+    await abrir('portal');
+    expect(grade().caminho, 'leite/producoes');
+    expect(grade().filtros['modalidade'], 'INDIVIDUAL');
+
+    await abrir('laudos');
+    expect(grade().caminho, 'leite/laudos');
+    expect(grade().filtros['animalId'], '@nulo');
+    final individuais = find.text('Análises individuais');
+    await tester.ensureVisible(individuais);
+    await tester.tap(individuais);
+    await tester.pumpAndSettle();
+    expect(grade().filtros['animalId'], '@preenchido');
+  });
 
   testWidgets('comparacao entre grupos mostra as vacas do grupo como numero inteiro', (tester) async {
     tester.view.physicalSize = const Size(1400, 3000);

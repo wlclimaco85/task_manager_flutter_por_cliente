@@ -58,6 +58,7 @@ const camposControle = [
   _obs,
 ];
 const camposProducao = [_data, _periodo, _litros, _modalidade, _obs];
+const camposIndividual = [_data, _animal, _periodo, _litros, _modalidade, _obs];
 const camposGrupo = [_data, _grupo, _periodo, _litros, Campo('vacas', 'Vacas ordenhadas', tipo: Tipo.inteiro), _modalidade, _obs];
 const camposTanque = [_data, _periodo, _litros, Campo('vacas', 'Vacas ordenhadas', tipo: Tipo.inteiro), _modalidade, _obs];
 const camposPeriodo = [
@@ -434,42 +435,17 @@ class _PortalState extends State<_Portal> {
       _Abas({
         'Controle leiteiro individual': () => [
               Secao('Controle leiteiro individual', total: controles.length, acoes: [x.novo('Lançar', () => _controleDoDia(x))]),
-              Grade<({String dia, int animal, List<double> ordenhas, double total, List<Reg> registros})>(
-                  linhas: controles,
-                  acoes: (c) => [
-                        IconButton(
-                            tooltip: 'Editar',
-                            icon: const Icon(Icons.edit_outlined),
-                            onPressed: () => _controleDoDia(x, {
-                                  'data': c.dia,
-                                  'animalId': c.animal,
-                                  for (var o = 0; o < 3; o++)
-                                    if (c.ordenhas[o] > 0) 'o${o + 1}': c.ordenhas[o],
-                                  'obs': c.registros.first['obs'],
-                                }, c.registros)),
-                        IconButton(
-                            tooltip: 'Excluir',
-                            icon: const Icon(Icons.delete_outline),
-                            onPressed: () async {
-                              if (!await x.confirmar('Excluir o controle deste dia?')) return;
-                              for (final r in c.registros) {
-                                x.avisar(await x.servico.excluir('leite/producoes', id(r['id'])!));
-                              }
-                              await x.recarregar();
-                            }),
-                      ],
-                  colunas: [
-                    Coluna.texto('Data', (c) => dataBr(data(c.dia))),
-                    Coluna.texto('Brinco', (c) => m.brinco(c.animal)),
-                    Coluna.texto('Raça', (c) => '${animais[c.animal]?['raca'] ?? '-'}'),
-                    Coluna.texto('Grupo', (c) => x.grupo(animais[c.animal]?['loteId'])),
-                    Coluna.texto('Lact.', (c) => '${vaca(c.animal)?.lactacao['numero'] ?? '-'}', numero: true),
-                    Coluna.texto('DEL', (c) => '${vaca(c.animal)?.del ?? '-'}', numero: true),
-                    Coluna.texto('1ª ordenha', (c) => nf(c.ordenhas[0], 1), numero: true),
-                    Coluna.texto('2ª ordenha', (c) => nf(c.ordenhas[1], 1), numero: true),
-                    Coluna.texto('3ª ordenha', (c) => nf(c.ordenhas[2], 1), numero: true),
-                    Coluna.texto('Total do dia', (c) => nf(c.total, 1), numero: true),
-                  ]),
+              x.grade('Lançamentos por ordenha', 'producoes', camposIndividual,
+                  filtros: {'modalidade': 'INDIVIDUAL', 'data': m.competencia, if (_filtro != null) 'loteId': _filtro},
+                  iniciais: {'data': x.hojeIso, 'modalidade': 'INDIVIDUAL'},
+                  soNoFormulario: {'modalidade'},
+                  chaveDados: controles.length,
+                  extras: {
+                    'Raça': (p) => '${animais[id(p['animalId'])]?['raca'] ?? '-'}',
+                    'Grupo': (p) => x.grupo(animais[id(p['animalId'])]?['loteId']),
+                    'Lact.': (p) => '${vaca(id(p['animalId']) ?? -1)?.lactacao['numero'] ?? '-'}',
+                    'DEL': (p) => '${vaca(id(p['animalId']) ?? -1)?.del ?? '-'}',
+                  }),
             ],
         'Produção por grupo': () => [
               Secao('Apontamento de produção por grupo', total: doGrupo.length),
@@ -758,28 +734,16 @@ List<Widget> telaLaudos(CtxLeite x) {
   final tanque = m.laudosDoTanque;
   final individuais = x.lista('laudos').where((l) => l['animalId'] != null).toList()..sort((a, b) => '${a['data']}'.compareTo('${b['data']}'));
   bool acima(Reg l) => n(l['ccs']) > m.metaCcs || n(l['cbt']) > m.metaCbt;
-  List<Widget> grade(String titulo, List<Reg> linhas, List<Campo> campos, List<Coluna<Reg>> extras) => [
-        Secao(titulo, total: linhas.length, acoes: [
-          x.novo('Novo laudo', () => x.editar('laudos', 'Novo laudo laboratorial', campos, null, {'data': x.hojeIso})),
+  List<Widget> grade(String titulo, String filtroAnimal, int total, List<Campo> campos) => [
+        Secao(titulo, total: total, acoes: [
           OutlinedButton(onPressed: () => _importarCsv(x, 'laudos'), child: const Text('Importar laudos por CSV')),
         ]),
-        Grade<Reg>(linhas: linhas.reversed.toList(), acoes: (l) => x.linha('laudos', 'Laudo', campos, l), colunas: [
-          Coluna.texto('Coleta', (l) => dataBr(data(l['data']))),
-          Coluna.texto('Resultado', (l) => dataBr(data(l['dtResultado']))),
-          ...extras,
-          Coluna.texto('Laboratório', (l) => '${l['laboratorio'] ?? '-'}'),
-          Coluna.texto('Amostra', (l) => '${l['amostra'] ?? '-'}'),
-          Coluna.texto('CCS', (l) => '${l['ccs'] ?? '-'}', numero: true),
-          Coluna.texto('CPP/CBT', (l) => '${l['cbt'] ?? '-'}', numero: true),
-          Coluna.texto('Gordura %', (l) => _opc(l['gordura']), numero: true),
-          Coluna.texto('Proteína %', (l) => _opc(l['proteina']), numero: true),
-          Coluna.texto('Lactose %', (l) => _opc(l['lactose']), numero: true),
-          Coluna.texto('Sólidos %', (l) => _opc(l['solidos']), numero: true),
-          Coluna.texto('ESD %', (l) => _opc(l['esd']), numero: true),
-          Coluna.texto('Ureia', (l) => _opc(l['ureia'], 1), numero: true),
-          Coluna.texto('Resíduos', (l) => '${l['residuos'] ?? '-'}'),
-          Coluna('Situação', (l) => Selo(l['residuos'] == 'Detectado' ? 'Resíduo detectado' : acima(l) ? 'Acima da meta' : 'Na meta', tom: acima(l) || l['residuos'] == 'Detectado' ? Tom.ruim : Tom.bom)),
-        ]),
+        x.grade(titulo, 'laudos', campos,
+            filtros: {'animalId': filtroAnimal},
+            iniciais: {'data': x.hojeIso},
+            soNoFormulario: {'tipo', 'identificador', 'responsavel', 'obs'},
+            chaveDados: x.lista('laudos').length,
+            extras: {'Situação': (l) => l['residuos'] == 'Detectado' ? 'Resíduo detectado' : acima(l) ? 'Acima da meta' : 'Na meta'}),
       ];
   final meses = m.meses;
   return [
@@ -791,10 +755,8 @@ List<Widget> telaLaudos(CtxLeite x) {
       Indicador('Bônus / desconto', _rs(m.ajusteQualidade), sub: 'por litro', tom: m.ajusteQualidade < 0 ? Tom.ruim : Tom.neutro),
     ]),
     _Abas({
-      'Análises de tanque': () => grade('Laudos de tanque', tanque, camposLaudoTanque, const []),
-      'Análises individuais': () => grade('Laudos individuais', individuais, camposLaudoVaca, [
-            Coluna.texto('Animal', (l) => x.animal(l['animalId'])),
-          ]),
+      'Análises de tanque': () => grade('Laudos de tanque', '@nulo', tanque.length, camposLaudoTanque),
+      'Análises individuais': () => grade('Laudos individuais', '@preenchido', individuais.length, camposLaudoVaca),
       'Histórico e indicadores': () => [
             const SizedBox(height: 8),
             Lado([
