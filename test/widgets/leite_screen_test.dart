@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:task_manager_flutter/services/pecuaria_service.dart';
 import 'package:task_manager_flutter/widgets/pecuaria/leite_modelo.dart';
 import 'package:task_manager_flutter/widgets/pecuaria/leite_screen.dart';
+import 'package:task_manager_flutter/widgets/searchable_dropdown.dart';
 
 final _hoje = DateTime.now();
 final _dia = _hoje.toIso8601String().substring(0, 10);
@@ -138,6 +139,21 @@ void main() {
     expect(find.text('G9'), findsOneWidget);
     expect(find.text('2.1476510067114094'), findsNothing);
     expect(find.text('2'), findsWidgets);
+  });
+
+  testWidgets('filtros abrem o popup de busca padrao do sistema, sem dropdown simples', (tester) async {
+    tester.view.physicalSize = const Size(1400, 3000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: LeiteScreen(servico: _Falso()))));
+    await tester.pumpAndSettle();
+    bool simples(Widget w) => RegExp(r'^DropdownButton(FormField)?<').hasMatch(w.runtimeType.toString());
+    expect(find.byWidgetPredicate(simples), findsNothing);
+    final competencia = find.byWidgetPredicate((w) => w is SearchableDropdownField && w.label == 'Competência');
+    expect(competencia, findsOneWidget);
+    await tester.tap(competencia);
+    await tester.pumpAndSettle();
+    expect(find.descendant(of: find.byType(Dialog), matching: find.byType(TextField)), findsWidgets);
   });
 
   testWidgets('destinacao do dia soma os lancamentos e exige o motivo do descarte', (tester) async {

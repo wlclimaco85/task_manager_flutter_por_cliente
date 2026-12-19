@@ -411,18 +411,15 @@ class _PortalState extends State<_Portal> {
     final avisos = m.validacoes;
 
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Align(
-        alignment: Alignment.centerLeft,
-        child: DropdownButton<int?>(
-          isExpanded: true,
-          value: _filtro,
-          onChanged: (v) => setState(() => _filtro = v),
-          items: [
-            const DropdownMenuItem<int?>(value: null, child: Text('Todos os grupos de lactação')),
-            for (final l in x.lista('lotes').where((l) => l['tipo'] == 'LEITE'))
-              DropdownMenuItem<int?>(value: id(l['id']), child: Text('${l['codigo']} — ${l['descricao']}')),
-          ],
-        ),
+      filtroBusca(
+        rotulo: 'Grupo de lactação',
+        valor: _filtro?.toString(),
+        nulo: 'Todos os grupos de lactação',
+        itens: [
+          for (final l in x.lista('lotes').where((l) => l['tipo'] == 'LEITE'))
+            {'id': '${id(l['id'])}', 'nome': '${l['codigo']} — ${l['descricao']}'},
+        ],
+        aoMudar: (v) => setState(() => _filtro = int.tryParse(v ?? '')),
       ),
       for (final a in avisos.take(6))
         Card(child: ListTile(leading: Icon(Icons.warning_amber, color: corDoTom(context, Tom.atencao)), title: Text(a.titulo), subtitle: Text(a.detalhe))),
@@ -744,17 +741,12 @@ class _CurvaState extends State<_Curva> {
     final pico = curva.isEmpty ? null : curva.reduce((a, b) => b.litros > a.litros ? b : a);
     final media = curva.isEmpty ? 0.0 : curva.fold(0.0, (a, c) => a + c.litros) / curva.length;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Align(
-        alignment: Alignment.centerLeft,
-        child: DropdownButton<int?>(
-          isExpanded: true,
-          value: _vaca,
-          onChanged: (v) => setState(() => _vaca = v),
-          items: [
-            const DropdownMenuItem<int?>(value: null, child: Text('Rebanho inteiro')),
-            for (final v in m.vacas) DropdownMenuItem<int?>(value: id(v.animal['id']), child: Text('Vaca ${v.brinco}')),
-          ],
-        ),
+      filtroBusca(
+        rotulo: 'Vaca',
+        valor: _vaca?.toString(),
+        nulo: 'Rebanho inteiro',
+        itens: [for (final v in m.vacas) {'id': '${id(v.animal['id'])}', 'nome': 'Vaca ${v.brinco}'}],
+        aoMudar: (v) => setState(() => _vaca = int.tryParse(v ?? '')),
       ),
       Faixa([
         Indicador('Pico medido', pico == null ? '—' : '${nf(pico.litros, 1)} L'),

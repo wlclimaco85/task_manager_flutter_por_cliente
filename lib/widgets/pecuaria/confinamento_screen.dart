@@ -77,18 +77,13 @@ class _ConfinamentoScreenState extends State<ConfinamentoScreen> {
       ];
 
   Widget _filtro<T>(String rotulo, T? valor, Map<T, String> opcoes, void Function(T?) mudar) => SizedBox(
-        width: 210,
-        child: DropdownButtonFormField<T>(
+        width: 240,
+        child: filtroBusca(
           key: ValueKey('$rotulo-$valor'),
-          initialValue: valor,
-          isExpanded: true,
-          decoration: InputDecoration(labelText: rotulo, isDense: true, border: const OutlineInputBorder()),
-          items: [
-            const DropdownMenuItem(child: Text('Todos')),
-            for (final e in opcoes.entries)
-              DropdownMenuItem(value: e.key, child: Text(e.value, overflow: TextOverflow.ellipsis)),
-          ],
-          onChanged: (v) => setState(() => mudar(v)),
+          rotulo: rotulo,
+          valor: valor?.toString(),
+          itens: [for (final e in opcoes.entries) {'id': '${e.key}', 'nome': e.value}],
+          aoMudar: (v) => setState(() => mudar(v == null ? null : opcoes.keys.firstWhere((k) => '$k' == v))),
         ),
       );
 

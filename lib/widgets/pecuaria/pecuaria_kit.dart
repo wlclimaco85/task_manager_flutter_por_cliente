@@ -5,6 +5,30 @@ library;
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 
+import '../searchable_dropdown.dart';
+
+/// Filtro/selecao com o popup de busca padrao do sistema.
+Widget filtroBusca({
+  Key? key,
+  required String rotulo,
+  required String? valor,
+  required List<Map<String, dynamic>> itens,
+  required ValueChanged<String?> aoMudar,
+  String? nulo = 'Todos',
+}) =>
+    SearchableDropdownField(
+      key: key,
+      label: rotulo,
+      value: valor,
+      items: itens,
+      valueField: 'id',
+      displayField: 'nome',
+      nullable: nulo != null,
+      nullLabel: nulo ?? '',
+      hintText: nulo,
+      onChanged: aoMudar,
+    );
+
 /// Numero no formato brasileiro.
 String nf(num? v, [int casas = 2]) {
   if (v == null || v.isNaN || v.isInfinite) return '-';

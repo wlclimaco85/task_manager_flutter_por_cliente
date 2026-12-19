@@ -6,6 +6,7 @@ import '../../utils/app_logger.dart';
 import '../searchable_dropdown.dart';
 import 'leite_modelo.dart';
 import 'leite_telas.dart';
+import 'pecuaria_kit.dart';
 
 /// As 7 telas do prototipo de gestao leiteira.
 const telasLeite = <(String, String, IconData, List<Widget> Function(CtxLeite))>[
@@ -94,17 +95,18 @@ class _LeiteScreenState extends State<LeiteScreen> {
     final hoje = DateTime.now();
     return SizedBox(
       width: 200,
-      child: DropdownButtonFormField<String>(
-        initialValue: _competencia,
-        decoration: const InputDecoration(labelText: 'Competência', isDense: true, border: OutlineInputBorder()),
-        items: [
+      child: filtroBusca(
+        rotulo: 'Competência',
+        valor: _competencia,
+        nulo: null,
+        itens: [
           for (var i = 0; i < 18; i++)
             () {
               final d = DateTime(hoje.year, hoje.month - i);
-              return DropdownMenuItem(value: _mes(d), child: Text('${d.month.toString().padLeft(2, '0')}/${d.year}'));
+              return {'id': _mes(d), 'nome': '${d.month.toString().padLeft(2, '0')}/${d.year}'};
             }(),
         ],
-        onChanged: (v) {
+        aoMudar: (v) {
           if (v == null) return;
           _competencia = v;
           _carregar();
