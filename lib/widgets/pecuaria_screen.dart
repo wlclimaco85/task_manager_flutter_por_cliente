@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../models/auth_utility.dart';
 import '../services/pecuaria_service.dart';
 import '../utils/app_logger.dart';
+import '../utils/grid_colors.dart';
 import 'generic_grid_windows_screen.dart';
 import 'pecuaria/grade_sistema.dart';
 import 'pecuaria_telas.dart';
@@ -573,29 +574,119 @@ class _FormularioPecuariaState extends State<FormularioPecuaria> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-        title: Text(widget.titulo),
-        content: SizedBox(
-          width: 420,
+  // Mesmo molde do popup de cadastro da grade do sistema (_buildForm).
+  Widget build(BuildContext context) => Dialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6.0)),
+        elevation: 0,
+        backgroundColor: Colors.transparent,
+        child: Container(
+          constraints: const BoxConstraints(maxWidth: 760),
+          decoration: BoxDecoration(
+            color: GridColors.dialogBackground,
+            borderRadius: BorderRadius.circular(6),
+            border: Border.all(color: GridColors.divider),
+            boxShadow: const [
+              BoxShadow(
+                  color: GridColors.shadow,
+                  blurRadius: 10.0,
+                  offset: Offset(0.0, 10.0)),
+            ],
+          ),
           child: Form(
             key: _form,
-            child: SingleChildScrollView(
-              child: Column(children: [
-                for (final c in widget.campos)
-                  Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: _campo(c)),
-              ]),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  decoration: const BoxDecoration(
+                    color: GridColors.primary,
+                    borderRadius: BorderRadius.only(
+                        topLeft: Radius.circular(6),
+                        topRight: Radius.circular(6)),
+                  ),
+                  child: Row(children: [
+                    const Icon(Icons.edit_note,
+                        color: GridColors.textPrimary, size: 20),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(widget.titulo,
+                          style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                              color: GridColors.textPrimary)),
+                    ),
+                    IconButton(
+                      onPressed: () => Navigator.pop(context),
+                      icon: const Icon(Icons.close,
+                          color: GridColors.textPrimary, size: 18),
+                      padding: EdgeInsets.zero,
+                      constraints:
+                          const BoxConstraints.tightFor(width: 32, height: 32),
+                      tooltip: 'Fechar',
+                    ),
+                  ]),
+                ),
+                Flexible(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(18, 18, 18, 0),
+                    child: Column(children: [
+                      for (final c in widget.campos)
+                        Padding(
+                            padding: const EdgeInsets.only(bottom: 8),
+                            child: _campo(c)),
+                    ]),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 18),
+                  child: Divider(height: 1, color: GridColors.divider),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
+                  child: Wrap(
+                    alignment: WrapAlignment.end,
+                    spacing: 10,
+                    runSpacing: 8,
+                    children: [
+                      TextButton(
+                        onPressed: () => Navigator.pop(context),
+                        style: TextButton.styleFrom(
+                            foregroundColor: GridColors.textSecondary,
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 20, vertical: 10)),
+                        child: const Text('CANCELAR'),
+                      ),
+                      ElevatedButton(
+                        onPressed: _salvando ? null : _salvar,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: GridColors.secondary,
+                          foregroundColor: GridColors.card,
+                          elevation: 0,
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 20, vertical: 10),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(4)),
+                        ),
+                        child: _salvando
+                            ? const SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    valueColor:
+                                        AlwaysStoppedAnimation(Colors.white)))
+                            : const Text('SALVAR'),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
           ),
         ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Cancelar')),
-          FilledButton(
-              onPressed: _salvando ? null : _salvar,
-              child: const Text('Salvar')),
-        ],
       );
 }

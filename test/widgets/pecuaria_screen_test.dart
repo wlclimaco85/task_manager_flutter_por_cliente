@@ -94,9 +94,9 @@ void main() {
     await tester.tap(find.text('Morte'));
     await tester.pumpAndSettle();
     expect(find.text('Motivo da morte'), findsOneWidget);
-    await tester.tap(find.text('Salvar'));
+    await tester.tap(find.text('SALVAR'));
     await tester.pumpAndSettle();
-    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.byType(FormularioPecuaria), findsOneWidget);
     expect(servico.salvos, isEmpty);
     expect(servico.acoes, isEmpty);
   });

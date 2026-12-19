@@ -4,6 +4,7 @@ import 'package:task_manager_flutter/services/pecuaria_service.dart';
 import 'package:task_manager_flutter/widgets/pecuaria/confinamento_modelo.dart';
 import 'package:task_manager_flutter/widgets/pecuaria/confinamento_screen.dart';
 import 'package:task_manager_flutter/widgets/pecuaria/grade_sistema.dart';
+import 'package:task_manager_flutter/widgets/pecuaria_screen.dart';
 
 final _hoje = DateTime.now();
 String _dia(int atras) => _hoje.subtract(Duration(days: atras)).toIso8601String().substring(0, 10);
@@ -113,11 +114,11 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Copiar composição de'));
     await tester.pumpAndSettle();
-    await tester.tap(find.descendant(of: find.byType(AlertDialog), matching: find.byIcon(Icons.search)));
+    await tester.tap(find.descendant(of: find.byType(FormularioPecuaria), matching: find.byIcon(Icons.search)));
     await tester.pumpAndSettle();
     await tester.tap(find.descendant(of: find.byType(Dialog).last, matching: find.textContaining('AD')).last);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Salvar'));
+    await tester.tap(find.text('SALVAR'));
     await tester.pumpAndSettle();
     expect(find.textContaining('passa de 100%'), findsOneWidget);
     expect(servico.salvos, isEmpty);

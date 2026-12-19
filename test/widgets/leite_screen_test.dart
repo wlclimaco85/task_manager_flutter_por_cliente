@@ -206,7 +206,7 @@ void main() {
     expect(find.text('150'), findsWidgets); // 90 + 60
 
     // descarte sem motivo: nada e gravado
-    await tester.tap(find.text('Salvar'));
+    await tester.tap(find.text('SALVAR'));
     await tester.pumpAndSettle();
     expect(find.text('Informe o motivo do descarte.'), findsOneWidget);
     expect(servico.salvos, isEmpty);
@@ -214,7 +214,7 @@ void main() {
     await tester.enterText(find.widgetWithText(TextFormField, 'Motivo do descarte'), 'Antibiótico');
     // negativo nao pode apagar o que ja esta gravado
     await tester.enterText(find.widgetWithText(TextFormField, 'Leite comercializado (L)'), '-3');
-    await tester.tap(find.text('Salvar'));
+    await tester.tap(find.text('SALVAR'));
     await tester.pumpAndSettle();
     // o aviso anterior ainda esta na fila
     await tester.pump(const Duration(seconds: 5));
@@ -223,7 +223,7 @@ void main() {
     expect(servico.salvos, isEmpty);
     expect(servico.excluidos, isEmpty);
     await tester.enterText(find.widgetWithText(TextFormField, 'Leite comercializado (L)'), '200');
-    await tester.tap(find.text('Salvar'));
+    await tester.tap(find.text('SALVAR'));
     await tester.pumpAndSettle();
     final venda = servico.salvos.firstWhere((s) => s.$2['destino'] == 'VENDA');
     expect(venda.$1, 1);
