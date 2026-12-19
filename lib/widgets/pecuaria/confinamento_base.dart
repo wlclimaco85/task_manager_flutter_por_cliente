@@ -91,7 +91,8 @@ class CtxBase {
           Map<String, String Function(Reg)> rotulos = const {},
           Object? chaveDados,
           List<CustomAction<Reg>> Function()? acoes,
-          void Function(Reg linha)? aoAbrir}) =>
+          void Function(Reg linha)? aoAbrir,
+          bool somenteLeitura = false}) =>
       GradeSistema(
         titulo: titulo,
         caminho: recursos[chave]!,
@@ -107,6 +108,7 @@ class CtxBase {
         chaveDados: chaveDados,
         acoes: acoes,
         aoAbrir: aoAbrir,
+        somenteLeitura: somenteLeitura,
       );
 
   Widget novo(String rotulo, VoidCallback acao) => FilledButton.icon(

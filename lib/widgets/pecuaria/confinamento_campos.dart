@@ -153,6 +153,12 @@ const camposOcorrencia = [
   Campo('status', 'Situação', tipo: Tipo.opcoes, opcoes: ['Aberta', 'Resolvida']),
 ];
 
+const camposMorte = [
+  Campo('data', 'Data', tipo: Tipo.data),
+  Campo('loteId', 'Lote', tipo: Tipo.referencia, recurso: 'rebanho/lotes'),
+  Campo('observacao', 'Causa'),
+];
+
 const camposSanidade = [
   _data,
   _lote,

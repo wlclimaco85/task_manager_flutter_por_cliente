@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:task_manager_flutter/services/pecuaria_service.dart';
 import 'package:task_manager_flutter/widgets/pecuaria/confinamento_modelo.dart';
 import 'package:task_manager_flutter/widgets/pecuaria/confinamento_screen.dart';
+import 'package:task_manager_flutter/widgets/pecuaria/grade_sistema.dart';
 
 final _hoje = DateTime.now();
 String _dia(int atras) => _hoje.subtract(Duration(days: atras)).toIso8601String().substring(0, 10);
@@ -144,5 +145,24 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Todas as baias já têm leitura de cocho hoje.'), findsOneWidget);
     expect(servico.salvos, isEmpty);
+  });
+
+  testWidgets('lista de mortes usa a grade do sistema, so leitura, filtrada por MORTE', (tester) async {
+    tester.view.physicalSize = const Size(1400, 4000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: ConfinamentoScreen(servico: _Falso({})))));
+    await tester.pumpAndSettle();
+    final chip = find.byKey(const Key('confinamento-sanidade'));
+    await tester.scrollUntilVisible(chip, 120, scrollable: find.byType(Scrollable).first);
+    await tester.ensureVisible(chip);
+    await tester.pumpAndSettle();
+    await tester.tap(chip);
+    await tester.pumpAndSettle();
+    final grades = tester.widgetList<GradeSistema>(find.byType(GradeSistema, skipOffstage: false)).toList();
+    final mortes = grades.singleWhere((g) => g.caminho == 'rebanho/movimentos');
+    expect(mortes.filtros['tipo'], 'MORTE');
+    expect(mortes.somenteLeitura, isTrue);
+    expect(grades.any((g) => g.caminho == 'confinamento/sanidade'), isTrue);
   });
 }

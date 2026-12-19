@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:task_manager_flutter/services/pecuaria_service.dart';
+import 'package:task_manager_flutter/widgets/pecuaria/grade_sistema.dart';
 import 'package:task_manager_flutter/widgets/pecuaria_screen.dart';
 
 class _Falso extends PecuariaService {
@@ -56,49 +57,35 @@ Future<void> _abrir(WidgetTester tester, Widget tela, String aba) async {
 }
 
 void main() {
-  testWidgets('lista e insere um local, exigindo os campos', (tester) async {
-    final servico = _Falso();
-    await _abrir(tester, PecuariaScreen.rebanho(servico: servico), 'Locais');
-    expect(find.text('C-01 - Curral 1'), findsOneWidget);
+  GradeSistema grade(WidgetTester tester) => tester.widget<GradeSistema>(find.byType(GradeSistema));
 
-    await tester.tap(find.byKey(const Key('pecuaria-novo-rebanho/locais')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Salvar'));
-    await tester.pumpAndSettle();
-    expect(servico.salvos, isEmpty);
+  testWidgets('locais e animais usam a grade do sistema, com cadastro e edicao', (tester) async {
+    await _abrir(tester, PecuariaScreen.rebanho(servico: _Falso()), 'Locais');
+    expect(grade(tester).caminho, 'rebanho/locais');
+    expect(grade(tester).somenteLeitura, isFalse);
+    expect(grade(tester).campos.map((c) => c.chave), containsAll(['codigo', 'descricao']));
+    // o cadastro e o aviso de campo obrigatorio vem do popup padrao do sistema
+    expect(grade(tester).campos.where((c) => c.obrigatorio).map((c) => c.chave), containsAll(['codigo', 'descricao']));
+    expect(find.byKey(const Key('pecuaria-novo-rebanho/locais')), findsNothing);
 
-    await tester.enterText(
-        find.byKey(const Key('pecuaria-campo-codigo')), 'C-02');
-    await tester.enterText(
-        find.byKey(const Key('pecuaria-campo-descricao')), 'Curral 2');
-    await tester.tap(find.text('Salvar'));
+    await tester.ensureVisible(find.widgetWithText(Tab, 'Animais'));
+    await tester.tap(find.widgetWithText(Tab, 'Animais'));
     await tester.pumpAndSettle();
-    expect(servico.salvos.single.$1, 'rebanho/locais');
-    expect(servico.salvos.single.$3['codigo'], 'C-02');
+    expect(grade(tester).caminho, 'rebanho/animais');
   });
 
-  testWidgets('erro ao alterar aparece e mantem o formulario', (tester) async {
-    final servico = _Falso(erro: 'codigo repetido');
-    await _abrir(tester, PecuariaScreen.rebanho(servico: servico), 'Locais');
-    await tester.tap(find.text('C-01 - Curral 1'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Salvar'));
-    await tester.pumpAndSettle();
-    expect(servico.salvos.single.$2, 1);
-    expect(find.text('codigo repetido'), findsOneWidget);
-    expect(find.byType(AlertDialog), findsOneWidget);
-  });
-
-  testWidgets('movimento de NF-e mostra saldo e nao oferece estorno',
-      (tester) async {
-    await _abrir(
-        tester, PecuariaScreen.rebanho(servico: _Falso()), 'Movimentos');
+  testWidgets('movimentos: saldo, grade so de leitura e estorno escondido para NF-e', (tester) async {
+    await _abrir(tester, PecuariaScreen.rebanho(servico: _Falso()), 'Movimentos');
     expect(find.text('Garrote: 12 cab.'), findsOneWidget);
     expect(find.text('Nascimento'), findsOneWidget);
-    await tester.tap(find.byTooltip('Ações'));
-    await tester.pumpAndSettle();
-    expect(find.text('Brincos / GTA'), findsOneWidget);
-    expect(find.text('Estornar'), findsNothing);
+    expect(grade(tester).caminho, 'rebanho/movimentos');
+    expect(grade(tester).somenteLeitura, isTrue);
+    final acoes = grade(tester).acoes!();
+    expect(acoes.map((a) => a.label), containsAll(['Brincos / GTA', 'Estornar']));
+    final doNfe = {'id': 3, 'tipo': 'COMPRA', 'origem': 'NFE'};
+    final estornar = acoes.firstWhere((a) => a.label == 'Estornar');
+    expect(estornar.isVisible!(doNfe), isFalse);
+    expect(estornar.isVisible!({'id': 4, 'tipo': 'AJUSTE_ENTRADA'}), isTrue);
   });
 
   testWidgets('morte exige o motivo', (tester) async {

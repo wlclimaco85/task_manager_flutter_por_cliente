@@ -53,6 +53,10 @@ class GradeSistema extends StatefulWidget {
   final List<CustomAction<Reg>> Function()? acoes;
   final void Function(Reg linha)? aoAbrir;
 
+  /// Lista so de consulta (sem novo, editar, excluir) e botoes extras no cabecalho.
+  final bool somenteLeitura;
+  final List<Widget> topo;
+
   /// Chamado depois de gravar, para recalcular os indicadores da tela.
   final Future<void> Function() aoMudar;
   final double altura;
@@ -71,6 +75,8 @@ class GradeSistema extends StatefulWidget {
     this.chaveDados,
     this.acoes,
     this.aoAbrir,
+    this.somenteLeitura = false,
+    this.topo = const [],
     this.filtros = const {},
     this.iniciais = const {},
     this.altura = 560,
@@ -219,7 +225,8 @@ class _GradeSistemaState extends State<GradeSistema> {
         fromJson: _enriquecer,
         toJson: (r) => r,
         transformFormData: _limpar,
-        hasPermission: (_) => true,
+        hasPermission: (acao) => !widget.somenteLeitura || acao == 'export' || acao == 'view',
+        headerActions: widget.topo.isEmpty ? null : widget.topo,
         FieldConfigWindowss: [
           for (final c in campos) _config(c),
           for (final e in extras.keys)

@@ -466,11 +466,10 @@ List<Widget> telaSanidade(Ctx x) {
       for (final causa in mortes.map((m) => '${m['observacao'] ?? 'Sem causa'}').toSet())
         Indicador(causa, '${mortes.where((m) => '${m['observacao'] ?? 'Sem causa'}' == causa).fold<int>(0, (a, m) => a - n(m['quantidade']).toInt())}', sub: 'mortes por causa informada'),
     ]),
-    Grade<Reg>(linhas: mortes, colunas: [
-      Coluna.texto('Data', (m) => dataBr(data(m['data']))),
-      Coluna.texto('Lote', (m) => x.codigoDoLote(m['loteId'])),
-      Coluna.texto('Cabeças', (m) => '${-n(m['quantidade']).toInt()}', numero: true),
-      Coluna.texto('Causa', (m) => '${m['observacao'] ?? '-'}'),
-    ]),
+    x.grade('Mortes', 'movimentos', camposMorte,
+        filtros: {'tipo': 'MORTE'},
+        somenteLeitura: true,
+        chaveDados: mortes.length,
+        extras: {'Cabeças': (m) => '${-n(m['quantidade']).toInt()}'}),
   ];
 }

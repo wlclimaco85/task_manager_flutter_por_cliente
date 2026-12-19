@@ -6,6 +6,8 @@ import 'package:flutter/material.dart';
 import '../models/auth_utility.dart';
 import '../services/pecuaria_service.dart';
 import '../utils/app_logger.dart';
+import 'generic_grid_windows_screen.dart';
+import 'pecuaria/grade_sistema.dart';
 import 'pecuaria_telas.dart';
 import 'searchable_dropdown.dart';
 
@@ -125,6 +127,7 @@ class _ConteudoState extends State<_Conteudo> {
   List<Map<String, dynamic>> _registros = [];
   List<Map<String, dynamic>> _saldo = [];
   bool _carregando = false;
+  int _versaoGrade = 0;
   String? _erro;
 
   Aba get _aba => widget.aba;
@@ -156,7 +159,8 @@ class _ConteudoState extends State<_Conteudo> {
       for (final recurso in campos.map((c) => c.recurso).nonNulls.toSet()) {
         _referencias[recurso] = await widget.servico.listar(recurso);
       }
-      _registros = _faltaFiltro
+      // a lista de cadastro vem paginada da propria grade; so a consulta carrega aqui
+      _registros = !_aba.consulta || _faltaFiltro
           ? []
           : await widget.servico.listar(_aba.caminho, _filtros);
       if (_aba.caminho == 'rebanho/movimentos') {
@@ -166,7 +170,10 @@ class _ConteudoState extends State<_Conteudo> {
       AppLogger.i.warn('Pecuaria: falha ao carregar ${_aba.caminho}: $e\n$pilha');
       _erro = e.toString().replaceFirst('Exception: ', '');
     }
-    if (mounted) setState(() => _carregando = false);
+    if (mounted) setState(() {
+      _carregando = false;
+      _versaoGrade++;
+    });
   }
 
   void _avisar(String? mensagem) {
@@ -356,13 +363,6 @@ class _ConteudoState extends State<_Conteudo> {
           icon: const Icon(Icons.filter_alt_outlined),
           label: Text('${_filtros['competencia'] ?? 'Filtros'}'),
         ),
-      if (!_aba.consulta)
-        FilledButton.icon(
-          key: Key('pecuaria-novo-${_aba.caminho}'),
-          onPressed: () => _editar(),
-          icon: const Icon(Icons.add),
-          label: const Text('Novo'),
-        ),
       for (final a in _aba.topo)
         OutlinedButton(
             onPressed: () => _executarAcao(a, const {}), child: Text(a.rotulo)),
@@ -398,7 +398,27 @@ class _ConteudoState extends State<_Conteudo> {
                             child: const Text('Tentar novamente')),
                       ]),
                     )
-                  : _registros.isEmpty
+                  : !_aba.consulta
+                      ? LayoutBuilder(
+                          builder: (_, c) => GradeSistema(
+                              titulo: _aba.titulo,
+                              caminho: _aba.caminho,
+                              servico: widget.servico,
+                              campos: _aba.campos,
+                              referencias: _referencias,
+                              aoMudar: _carregar,
+                              somenteLeitura: !_aba.podeAlterar,
+                              chaveDados: _versaoGrade,
+                              altura: c.maxHeight,
+                              acoes: () => [
+                                    for (final a in _aba.linha)
+                                      CustomAction<Map<String, dynamic>>(
+                                          icon: Icons.more_horiz,
+                                          label: a.rotulo,
+                                          isVisible: (r) => a.visivel?.call(r) ?? true,
+                                          onPressed: (_, r) => _executarAcao(a, r)),
+                                  ]))
+                      : _registros.isEmpty
                       ? const Center(child: Text('Nenhum registro.'))
                       : ListView.builder(
                           itemCount: _registros.length,
