@@ -352,6 +352,18 @@ class MenuConfig {
       ],
     ),
     MenuGroup(
+      id: 'bar',
+      label: 'Bar e Restaurante',
+      icon: FontAwesomeIcons.beerMugEmpty,
+      items: [
+        MenuItem(
+            id: 'bar_mesas',
+            label: 'Mesas',
+            icon: FontAwesomeIcons.chair,
+            screenIndex: 225),
+      ],
+    ),
+    MenuGroup(
       id: 'financeiro',
       label: 'Financeiro',
       icon: FontAwesomeIcons.moneyBillTrendUp,

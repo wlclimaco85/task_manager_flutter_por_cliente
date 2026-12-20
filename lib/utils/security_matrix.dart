@@ -73,6 +73,8 @@ enum AppScreen {
   pontoRepP,
   // Modulo Transporte (MDF-e): cadastros de veiculos e motoristas
   transporteVeiculos, transporteMotoristas, transporteMdfe, transporteCte,
+  // Modulo Bar e Restaurante
+  barMesas,
   // Paridade Web/Windows/Mobile
   regraFiscal, cobrancaAutomatica, aprovacaoPagamentos, sistemaTest,
   rateioFinanceiro, baixaAutomatica, renegociacao, contaContabil, relatorioDpRh, dpExportacaoFolha,
@@ -177,6 +179,7 @@ const _escritorioScreens = {
   AppScreen.transporteVeiculos: _all,
   AppScreen.transporteMotoristas: _all,
   AppScreen.transporteMdfe: _all,
+  AppScreen.barMesas: _all,
   AppScreen.transporteCte: _all,
   AppScreen.regraFiscal: _all,
   AppScreen.cobrancaAutomatica: _allFinanceiro,
@@ -433,6 +436,7 @@ class SecurityMatrix {
     AppScreen.transporteVeiculos: ['transporte_veiculos', 'transporteveiculos'],
     AppScreen.transporteMotoristas: ['transporte_motoristas', 'transportemotoristas'],
     AppScreen.transporteMdfe: ['transporte_mdfe', 'transportemdfe'],
+    AppScreen.barMesas: ['bar_mesas', 'barmesas', 'mesas'],
     AppScreen.transporteCte: ['transporte_cte', 'transportecte'],
     AppScreen.regraFiscal: ['regra_fiscal', 'regrafiscal'],
     AppScreen.cobrancaAutomatica: ['cobranca_automatica', 'cobrancaautomatica'],
@@ -659,6 +663,10 @@ const Map<String, Set<AppScreen>> _moduloToScreens = {
     AppScreen.produto, AppScreen.unidadeMedida, AppScreen.catalogoProduto, AppScreen.nfeSerie,
     AppScreen.dashFiscalArea, AppScreen.regraFiscal,
   },
+  // Modulo licenciavel proprio 'Bar e Restaurante' (modulo_servico, vendavel=false ate o MVP).
+  'Bar e Restaurante': {
+    AppScreen.barMesas,
+  },
   // Modulo licenciavel proprio (modulo_servico 'Transporte', id 17): contratar Notas Fiscais nao libera.
   'Transporte': {
     AppScreen.transporteVeiculos, AppScreen.transporteMotoristas,
@@ -860,6 +868,9 @@ class ModuloAccess {
       'NFS-e',
       'NFSe',
     ],
+    'Bar e Restaurante': [
+      'Bar e Restaurante',
+    ],
     'Transporte': [
       'Transporte',
     ],
@@ -989,6 +1000,7 @@ class ModuloAccess {
     'transporte_motoristas': 'Transporte',
     'transporte_mdfe': 'Transporte',
     'transporte_cte': 'Transporte',
+    'bar_mesas': 'Bar e Restaurante',
     'nfe_serie': 'Notas Fiscais',
     'nfe_finalidade': 'Notas Fiscais',
     'nfe_tipo_operacao': 'Notas Fiscais',

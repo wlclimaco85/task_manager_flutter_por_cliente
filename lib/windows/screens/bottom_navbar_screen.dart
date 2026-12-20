@@ -683,6 +683,7 @@ class _WindowsBottomNavBarScreenState extends State<WindowsBottomNavBarScreen> {
       const PecuariaScreen.rebanho(), // 222: Rebanho
       const ConfinamentoScreen(), // 223: Confinamento
       const LeiteScreen(), // 224: Pecuária Leiteira
+      DynamicGridDynamicScreen(telaNome: 'bar_mesa', hasPermission: _screenPermission(AppScreen.barMesas)), // 225: Bar - Mesas
       ];
 
   String get userName {
