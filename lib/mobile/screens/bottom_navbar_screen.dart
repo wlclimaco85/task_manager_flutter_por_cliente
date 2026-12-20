@@ -55,6 +55,7 @@ import 'nfse_serie_screen.dart';
 import 'transporte_veiculo_screen.dart';
 import 'transporte_motorista_screen.dart';
 import 'bar_mesa_grid_screen.dart';
+import 'bar_comandas_screen.dart';
 import 'cte_emissao_screen.dart';
 import 'dashboards_personalizados_screens.dart';
 import 'relatorios_personalizados_screens.dart';
@@ -237,6 +238,7 @@ class _BottomNavBarScreenState extends State<BottomNavBarScreen> {
     'Motoristas': (menuId: 'transporte_motoristas', appScreen: AppScreen.transporteMotoristas),
     'MDF-e': (menuId: 'transporte_mdfe', appScreen: AppScreen.transporteMdfe),
     'Mesas': (menuId: 'bar_mesas', appScreen: AppScreen.barMesas),
+    'Comandas': (menuId: 'bar_comandas', appScreen: AppScreen.barComandas),
     'CT-e': (menuId: 'transporte_cte', appScreen: AppScreen.transporteCte),
     'NF-e Série': (menuId: 'nfe_serie', appScreen: AppScreen.nfeSerie),
     'NF-e Finalidade': (menuId: 'nfe_finalidade', appScreen: null),
@@ -430,6 +432,7 @@ class _BottomNavBarScreenState extends State<BottomNavBarScreen> {
     'transporte_mdfe': 'Transporte',
     'transporte_cte': 'Transporte',
     'bar_mesas': 'Bar e Restaurante',
+    'bar_comandas': 'Bar e Restaurante',
     'nfe_serie': 'Notas Fiscais',
     'nfe_finalidade': 'Notas Fiscais',
     'nfe_tipo_operacao': 'Notas Fiscais',
@@ -1838,6 +1841,12 @@ class _BottomNavBarScreenState extends State<BottomNavBarScreen> {
                   _hasPermissionFor(sec, AppScreen.barMesas, action),
             ),
           ),
+        );
+        break;
+      case "Comandas":
+        nav = Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const MobileBarComandasScreen()),
         );
         break;
       case "MDF-e":

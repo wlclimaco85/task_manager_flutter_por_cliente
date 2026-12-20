@@ -33,4 +33,20 @@ void main() {
         .firstWhere((i) => i.id == 'bar_mesas');
     expect(item.screenIndex, 225);
   });
+
+  test('comandas segue o mesmo modulo e esta no catalogo e no menu (indice 226)', () {
+    ModuloAccess.setContratadosParaTeste(['Bar e Restaurante']);
+    expect(ModuloAccess.isMenuItemAllowed('bar_comandas'), isTrue);
+    expect(ModuloAccess.isScreenAllowed(AppScreen.barComandas), isTrue);
+    ModuloAccess.setContratadosParaTeste(['Financeiro']);
+    expect(ModuloAccess.isMenuItemAllowed('bar_comandas'), isFalse);
+    final telas =
+        RolePermissionCatalog.groups().expand((g) => g.entries).toList();
+    final c = telas.firstWhere((t) => t.menuItemId == 'bar_comandas');
+    expect(c.telaNome, 'bar_comandas');
+    final item = MenuConfig.groups
+        .expand((g) => g.items)
+        .firstWhere((i) => i.id == 'bar_comandas');
+    expect(item.screenIndex, 226);
+  });
 }

@@ -361,6 +361,11 @@ class MenuConfig {
             label: 'Mesas',
             icon: FontAwesomeIcons.chair,
             screenIndex: 225),
+        MenuItem(
+            id: 'bar_comandas',
+            label: 'Comandas',
+            icon: FontAwesomeIcons.receipt,
+            screenIndex: 226),
       ],
     ),
     MenuGroup(

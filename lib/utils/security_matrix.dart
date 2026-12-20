@@ -74,7 +74,7 @@ enum AppScreen {
   // Modulo Transporte (MDF-e): cadastros de veiculos e motoristas
   transporteVeiculos, transporteMotoristas, transporteMdfe, transporteCte,
   // Modulo Bar e Restaurante
-  barMesas,
+  barMesas, barComandas,
   // Paridade Web/Windows/Mobile
   regraFiscal, cobrancaAutomatica, aprovacaoPagamentos, sistemaTest,
   rateioFinanceiro, baixaAutomatica, renegociacao, contaContabil, relatorioDpRh, dpExportacaoFolha,
@@ -180,6 +180,7 @@ const _escritorioScreens = {
   AppScreen.transporteMotoristas: _all,
   AppScreen.transporteMdfe: _all,
   AppScreen.barMesas: _all,
+  AppScreen.barComandas: _all,
   AppScreen.transporteCte: _all,
   AppScreen.regraFiscal: _all,
   AppScreen.cobrancaAutomatica: _allFinanceiro,
@@ -437,6 +438,7 @@ class SecurityMatrix {
     AppScreen.transporteMotoristas: ['transporte_motoristas', 'transportemotoristas'],
     AppScreen.transporteMdfe: ['transporte_mdfe', 'transportemdfe'],
     AppScreen.barMesas: ['bar_mesas', 'barmesas', 'mesas'],
+    AppScreen.barComandas: ['bar_comandas', 'barcomandas', 'comandas'],
     AppScreen.transporteCte: ['transporte_cte', 'transportecte'],
     AppScreen.regraFiscal: ['regra_fiscal', 'regrafiscal'],
     AppScreen.cobrancaAutomatica: ['cobranca_automatica', 'cobrancaautomatica'],
@@ -665,7 +667,7 @@ const Map<String, Set<AppScreen>> _moduloToScreens = {
   },
   // Modulo licenciavel proprio 'Bar e Restaurante' (modulo_servico, vendavel=false ate o MVP).
   'Bar e Restaurante': {
-    AppScreen.barMesas,
+    AppScreen.barMesas, AppScreen.barComandas,
   },
   // Modulo licenciavel proprio (modulo_servico 'Transporte', id 17): contratar Notas Fiscais nao libera.
   'Transporte': {
@@ -1001,6 +1003,7 @@ class ModuloAccess {
     'transporte_mdfe': 'Transporte',
     'transporte_cte': 'Transporte',
     'bar_mesas': 'Bar e Restaurante',
+    'bar_comandas': 'Bar e Restaurante',
     'nfe_serie': 'Notas Fiscais',
     'nfe_finalidade': 'Notas Fiscais',
     'nfe_tipo_operacao': 'Notas Fiscais',

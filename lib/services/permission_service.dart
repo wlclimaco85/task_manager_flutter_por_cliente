@@ -149,6 +149,7 @@ class PermissionService {
     'transporte_mdfe': 'transporte_mdfe',
     'transporte_cte': 'transporte_cte',
     'bar_mesas': 'bar_mesas',
+    'bar_comandas': 'bar_comandas',
     'dashboards_personalizados': 'dashboards_personalizados',
     'relatorios_personalizados': 'relatorios_personalizados',
     'planilhas': 'planilhas',
