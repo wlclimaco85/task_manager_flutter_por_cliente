@@ -241,7 +241,7 @@ class _BarComandaPanelState extends State<BarComandaPanel> {
     return ListTile(
       contentPadding: EdgeInsets.zero,
       minVerticalPadding: 8,
-      title: Text('Produto #${item['produtoId']}', maxLines: 2, overflow: TextOverflow.ellipsis),
+      title: Text((item['nomeProduto'] as String?)?.trim().isNotEmpty == true ? item['nomeProduto'] as String : 'Produto #${item['produtoId']}', maxLines: 2, overflow: TextOverflow.ellipsis),
       subtitle: Text('$qtd x ${barMoeda(preco)}${obs.isEmpty ? '' : '\n$obs'}'),
       trailing: Row(mainAxisSize: MainAxisSize.min, children: [
         Text(subtotal, style: const TextStyle(fontWeight: FontWeight.bold)),

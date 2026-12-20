@@ -53,7 +53,7 @@ class _Falso extends NetworkCaller {
         'data': {
           'comanda': {'id': 20, 'mesaId': 2, 'total': 25.0, 'status': 'ABERTA'},
           'itens': [
-            {'id': 7, 'produtoId': 9, 'quantidade': 2, 'precoUnitario': 12.5, 'cancelado': false},
+            {'id': 7, 'produtoId': 9, 'nomeProduto': 'Chopp 300ml', 'quantidade': 2, 'precoUnitario': 12.5, 'cancelado': false},
           ],
         }
       });
@@ -110,6 +110,7 @@ void main() {
     expect(find.text('Adicionar item'), findsOneWidget);
     expect(find.text('Fechar conta'), findsOneWidget);
     expect(find.textContaining('2 x'), findsOneWidget);
+    expect(find.text('Chopp 300ml'), findsOneWidget);
   });
 
   testWidgets('fechar conta bloqueia taxa fora de 0-30', (t) async {
