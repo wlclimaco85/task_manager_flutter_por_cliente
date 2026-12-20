@@ -95,7 +95,11 @@ class _BarComandaPanelState extends State<BarComandaPanel> {
         message: r.ok ? sucesso : 'Nao foi possivel concluir. ${r.erro}',
         isError: !r.ok,
         context: context);
-    if (r.ok) widget.onChanged();
+    if (r.ok) {
+      widget.onChanged();
+    } else {
+      _carregar();
+    }
     return r.ok;
   }
 

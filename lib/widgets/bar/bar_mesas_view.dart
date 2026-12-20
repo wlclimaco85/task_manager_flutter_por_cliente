@@ -40,6 +40,7 @@ class _BarMesasViewState extends State<BarMesasView> {
   String? _erro;
   String? _filtro; // null = todas
   int? _mesaSelecionada;
+  bool _abrindo = false;
 
   @override
   void initState() {
@@ -72,9 +73,12 @@ class _BarMesasViewState extends State<BarMesasView> {
   }
 
   Future<void> _tocar(Map<String, dynamic> mesa, bool largo) async {
+    if (_abrindo) return;
     final mesaId = (mesa['id'] as num).toInt();
     if (mesa['status'] == 'LIVRE') {
+      setState(() => _abrindo = true);
       final r = await BarCaller.abrir(mesaId);
+      if (mounted) setState(() => _abrindo = false);
       if (!mounted) return;
       if (!r.ok) {
         showSnackBar(message: 'Nao foi possivel abrir a mesa. ${r.erro}', isError: true, context: context);
@@ -87,7 +91,11 @@ class _BarMesasViewState extends State<BarMesasView> {
       setState(() => _mesaSelecionada = mesaId);
     } else {
       final comanda = _comandaPorMesa[mesaId];
-      if (comanda == null) return;
+      if (comanda == null) {
+        showSnackBar(message: 'Comanda nao encontrada. Atualizando mesas.', isError: true, context: context);
+        _carregar();
+        return;
+      }
       await Navigator.push(
           context,
           MaterialPageRoute(
