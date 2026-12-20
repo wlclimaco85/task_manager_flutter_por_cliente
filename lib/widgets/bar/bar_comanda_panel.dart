@@ -225,7 +225,7 @@ class _BarComandaPanelState extends State<BarComandaPanel> {
             style: FilledButton.styleFrom(
                 backgroundColor: GridColors.buttonBackground,
                 foregroundColor: GridColors.buttonText),
-            onPressed: _aberta && !_ocupado && _itensAtivos.isNotEmpty ? _fechar : null,
+            onPressed: _aberta && !_ocupado ? _fechar : null,
             child: const Text('Fechar conta'),
           ),
         ),
