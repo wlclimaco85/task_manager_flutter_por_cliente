@@ -9,7 +9,24 @@ import 'package:task_manager_flutter/widgets/bar/bar_mesas_view.dart';
 class _Falso extends NetworkCaller {
   final bool falharMesas;
   final List<String> chamadas = [];
+  Map<String, dynamic>? corpoFechar;
   _Falso({this.falharMesas = false});
+
+  @override
+  Future<NetworkResponse> postRequest(String url, Map<String, dynamic>? body) async {
+    chamadas.add('POST $url');
+    if (url.endsWith('/api/bar/comandas/20/fechar')) {
+      corpoFechar = body;
+      return NetworkResponse(true, 200, {
+        'data': {
+          'comanda': {'id': 20, 'mesaId': 2, 'total': 27.5, 'status': 'FECHADA'},
+          'itens': [],
+          'avisos': ['Empresa sem deposito ativo: estoque nao foi baixado'],
+        }
+      });
+    }
+    return NetworkResponse(false, 404, null, 'nao encontrado');
+  }
 
   @override
   Future<NetworkResponse> getRequest(String url) async {
@@ -111,5 +128,25 @@ void main() {
     await t.pump();
     expect(find.textContaining('TOTAL: R\$'), findsOneWidget);
     expect(find.textContaining('27,50'), findsOneWidget);
+  });
+
+  testWidgets('fechar envia taxa e forma de pagamento e mostra aviso de estoque', (t) async {
+    final falso = _Falso();
+    BarCaller.fabricaCaller = () => falso;
+    await _abrir(t, largura: 1200);
+    await t.tap(find.text('Ocupada').first);
+    await t.pumpAndSettle();
+    await t.tap(find.text('Fechar conta'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField), '10');
+    await t.tap(find.byType(DropdownButtonFormField<String>));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Pix').last);
+    await t.pumpAndSettle();
+    await t.tap(find.text('Confirmar fechamento'));
+    await t.pumpAndSettle();
+    expect(falso.corpoFechar?['taxaServicoPercentual'], 10);
+    expect((falso.corpoFechar?['pagamentos'] as List).first['forma'], 'PIX');
+    expect(find.textContaining('estoque nao foi baixado'), findsOneWidget);
   });
 }

@@ -47,9 +47,9 @@ class BarCaller {
   static Future<BarResultado<Map<String, dynamic>>> cancelarItem(int comandaId, int itemId) async =>
       _mapa(await _chamar('DELETE', '$_base/comandas/$comandaId/itens/$itemId'));
 
-  static Future<BarResultado<Map<String, dynamic>>> fechar(int comandaId, num taxaPercentual) async =>
+  static Future<BarResultado<Map<String, dynamic>>> fechar(int comandaId, num taxaPercentual, String forma) async =>
       _mapa(await _chamar('POST', '$_base/comandas/$comandaId/fechar',
-          {'taxaServicoPercentual': taxaPercentual}));
+          {'taxaServicoPercentual': taxaPercentual, 'pagamentos': [{'forma': forma}]}));
 
   static Future<BarResultado<dynamic>> _chamar(String metodo, String url,
       [Map<String, dynamic>? corpo]) async {

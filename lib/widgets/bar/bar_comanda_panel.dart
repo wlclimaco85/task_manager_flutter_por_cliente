@@ -36,6 +36,7 @@ class _BarComandaPanelState extends State<BarComandaPanel> {
   List<Map<String, dynamic>> _itens = [];
   bool _carregando = true;
   bool _ocupado = false;
+  List<String> _avisos = [];
   String? _erro;
 
   @override
@@ -73,6 +74,7 @@ class _BarComandaPanelState extends State<BarComandaPanel> {
   }
 
   void _aplicar(Map<String, dynamic> dto) {
+    _avisos = (dto['avisos'] as List? ?? []).map((e) => '$e').toList();
     _comanda = dto['comanda'] is Map ? Map<String, dynamic>.from(dto['comanda']) : null;
     _itens = (dto['itens'] as List? ?? [])
         .whereType<Map>()
@@ -82,7 +84,7 @@ class _BarComandaPanelState extends State<BarComandaPanel> {
 
   /// Executa uma mutacao, bloqueando toques duplos, e mostra o erro em SnackBar.
   Future<bool> _executar(Future<BarResultado<Map<String, dynamic>>> Function() acao,
-      String sucesso) async {
+      String Function() sucesso) async {
     if (_ocupado) return false;
     setState(() => _ocupado = true);
     final r = await acao();
@@ -92,7 +94,7 @@ class _BarComandaPanelState extends State<BarComandaPanel> {
       if (r.ok) _aplicar(r.dados!);
     });
     showSnackBar(
-        message: r.ok ? sucesso : 'Nao foi possivel concluir. ${r.erro}',
+        message: r.ok ? sucesso() : 'Nao foi possivel concluir. ${r.erro}',
         isError: !r.ok,
         context: context);
     if (r.ok) {
@@ -110,7 +112,7 @@ class _BarComandaPanelState extends State<BarComandaPanel> {
     await _executar(
         () => BarCaller.adicionarItem(widget.comandaId, escolha.produtoId, escolha.quantidade,
             observacao: escolha.observacao),
-        'Item lancado.');
+        () => 'Item lancado.');
   }
 
   Future<void> _cancelar(Map<String, dynamic> item) async {
@@ -133,16 +135,19 @@ class _BarComandaPanelState extends State<BarComandaPanel> {
     );
     if (confirmou != true) return;
     await _executar(() => BarCaller.cancelarItem(widget.comandaId, (item['id'] as num).toInt()),
-        'Item cancelado.');
+        () => 'Item cancelado.');
   }
 
   Future<void> _fechar() async {
     final subtotal = barNum(_comanda?['total']);
-    final taxa = await showDialog<num>(
+    final r = await showDialog<({num taxa, String forma})>(
         context: context, builder: (_) => _FecharContaDialog(subtotal: subtotal));
-    if (taxa == null) return;
-    final ok = await _executar(() => BarCaller.fechar(widget.comandaId, taxa), 'Conta fechada.');
-    if (ok) widget.onFechada();
+    if (r == null) return;
+    final ok = await _executar(() => BarCaller.fechar(widget.comandaId, r.taxa, r.forma),
+        () => _avisos.isEmpty ? 'Conta fechada.' : 'Conta fechada. Aviso: ${_avisos.join('; ')}');
+    if (ok) {
+      widget.onFechada();
+    }
   }
 
   @override
@@ -363,6 +368,14 @@ class _FecharContaDialog extends StatefulWidget {
 
 class _FecharContaDialogState extends State<_FecharContaDialog> {
   final _taxa = TextEditingController(text: '0');
+  String _forma = 'DINHEIRO';
+  static const _formas = {
+    'DINHEIRO': 'Dinheiro',
+    'PIX': 'Pix',
+    'CARTAO_DEBITO': 'Cartao de debito',
+    'CARTAO_CREDITO': 'Cartao de credito',
+    'OUTROS': 'Outros',
+  };
 
   @override
   void dispose() {
@@ -398,6 +411,15 @@ class _FecharContaDialogState extends State<_FecharContaDialog> {
             ActionChip(label: Text('$p%'), onPressed: () => setState(() => _taxa.text = '$p')),
         ]),
         const SizedBox(height: 12),
+        const SizedBox(height: 8),
+        DropdownButtonFormField<String>(
+          value: _forma,
+          decoration: const InputDecoration(labelText: 'Forma de pagamento'),
+          items: [
+            for (final e in _formas.entries) DropdownMenuItem(value: e.key, child: Text(e.value)),
+          ],
+          onChanged: (x) => setState(() => _forma = x ?? _forma),
+        ),
         Text('Taxa: ${barMoeda(taxaValor)}'),
         Text('TOTAL: ${barMoeda(widget.subtotal + taxaValor)}',
             style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
@@ -408,7 +430,7 @@ class _FecharContaDialogState extends State<_FecharContaDialog> {
           style: FilledButton.styleFrom(
               backgroundColor: GridColors.buttonBackground,
               foregroundColor: GridColors.buttonText),
-          onPressed: v == null ? null : () => Navigator.pop(context, v),
+          onPressed: v == null ? null : () => Navigator.pop(context, (taxa: v, forma: _forma)),
           child: const Text('Confirmar fechamento'),
         ),
       ],
