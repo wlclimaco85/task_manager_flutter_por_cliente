@@ -8,9 +8,10 @@ import 'package:task_manager_flutter/widgets/bar/bar_mesas_view.dart';
 /// Servidor falso do modulo Bar: mesas, comandas abertas e uma comanda com item.
 class _Falso extends NetworkCaller {
   final bool falharMesas;
+  final bool semNomeProduto;
   final List<String> chamadas = [];
   Map<String, dynamic>? corpoFechar;
-  _Falso({this.falharMesas = false});
+  _Falso({this.falharMesas = false, this.semNomeProduto = false});
 
   @override
   Future<NetworkResponse> postRequest(String url, Map<String, dynamic>? body) async {
@@ -53,7 +54,7 @@ class _Falso extends NetworkCaller {
         'data': {
           'comanda': {'id': 20, 'mesaId': 2, 'total': 25.0, 'status': 'ABERTA'},
           'itens': [
-            {'id': 7, 'produtoId': 9, 'nomeProduto': 'Chopp 300ml', 'quantidade': 2, 'precoUnitario': 12.5, 'cancelado': false},
+            {'id': 7, 'produtoId': 9, if (!semNomeProduto) 'nomeProduto': 'Chopp 300ml', 'quantidade': 2, 'precoUnitario': 12.5, 'cancelado': false},
           ],
         }
       });
@@ -149,5 +150,27 @@ void main() {
     expect(falso.corpoFechar?['taxaServicoPercentual'], 10);
     expect((falso.corpoFechar?['pagamentos'] as List).first['forma'], 'PIX');
     expect(find.textContaining('estoque nao foi baixado'), findsOneWidget);
+  });
+
+  testWidgets('dialogo de cancelar item mostra o nome do produto, nao o id', (t) async {
+    BarCaller.fabricaCaller = () => _Falso();
+    await _abrir(t, largura: 1200);
+    await t.tap(find.text('Ocupada').first);
+    await t.pumpAndSettle();
+    await t.tap(find.byIcon(Icons.delete_outline));
+    await t.pumpAndSettle();
+    expect(find.text('Cancelar item?'), findsOneWidget);
+    expect(find.text('2 x Chopp 300ml'), findsOneWidget);
+    expect(find.textContaining('#9'), findsNothing);
+  });
+
+  testWidgets('dialogo de cancelar item cai no id quando o nome nao veio', (t) async {
+    BarCaller.fabricaCaller = () => _Falso(semNomeProduto: true);
+    await _abrir(t, largura: 1200);
+    await t.tap(find.text('Ocupada').first);
+    await t.pumpAndSettle();
+    await t.tap(find.byIcon(Icons.delete_outline));
+    await t.pumpAndSettle();
+    expect(find.text('2 x Produto #9'), findsOneWidget);
   });
 }

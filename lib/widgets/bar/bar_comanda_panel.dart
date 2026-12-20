@@ -120,7 +120,7 @@ class _BarComandaPanelState extends State<BarComandaPanel> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Cancelar item?'),
-        content: Text('${item['quantidade']} x item #${item['produtoId']}'),
+        content: Text('${item['quantidade']} x ${(item['nomeProduto'] as String?)?.trim().isNotEmpty == true ? item['nomeProduto'] : 'Produto #${item['produtoId']}'}'),
         actions: [
           TextButton(
               autofocus: true,
@@ -246,7 +246,7 @@ class _BarComandaPanelState extends State<BarComandaPanel> {
       trailing: Row(mainAxisSize: MainAxisSize.min, children: [
         Text(subtotal, style: const TextStyle(fontWeight: FontWeight.bold)),
         IconButton(
-          tooltip: 'Cancelar item ${item['produtoId']}',
+          tooltip: 'Cancelar ${(item['nomeProduto'] as String?)?.trim().isNotEmpty == true ? item['nomeProduto'] : 'item ${item['produtoId']}'}',
           constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
           icon: const Icon(Icons.delete_outline, color: GridColors.error),
           onPressed: _aberta && !_ocupado ? () => _cancelar(item) : null,
