@@ -42,7 +42,7 @@ class _Falso extends NetworkCaller {
         ]
       });
     }
-    if (url.contains('/api/bar/comandas?status=ABERTA')) {
+    if (url.contains('/api/bar/comandas?status=EM_ABERTO')) {
       return NetworkResponse(true, 200, {
         'data': [
           {'id': 20, 'mesaId': 2, 'total': 25.0, 'status': 'ABERTA'},
@@ -109,7 +109,7 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Mesa 2'), findsOneWidget);
     expect(find.text('Adicionar item'), findsOneWidget);
-    expect(find.text('Fechar conta'), findsOneWidget);
+    expect(find.text('Pedir a conta'), findsOneWidget);
     expect(find.textContaining('2 x'), findsOneWidget);
     expect(find.text('Chopp 300ml'), findsOneWidget);
   });
@@ -119,7 +119,7 @@ void main() {
     await _abrir(t, largura: 1200);
     await t.tap(find.text('Ocupada').first);
     await t.pumpAndSettle();
-    await t.tap(find.text('Fechar conta'));
+    await t.tap(find.text('Fechar direto (sem conferencia)'));
     await t.pumpAndSettle();
     await t.enterText(find.byType(TextField), '31');
     await t.pump();
@@ -138,7 +138,7 @@ void main() {
     await _abrir(t, largura: 1200);
     await t.tap(find.text('Ocupada').first);
     await t.pumpAndSettle();
-    await t.tap(find.text('Fechar conta'));
+    await t.tap(find.text('Fechar direto (sem conferencia)'));
     await t.pumpAndSettle();
     await t.enterText(find.byType(TextField), '10');
     await t.tap(find.byType(DropdownButtonFormField<String>));

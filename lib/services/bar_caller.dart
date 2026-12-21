@@ -27,7 +27,7 @@ class BarCaller {
   }
 
   static Future<BarResultado<List<Map<String, dynamic>>>> comandasAbertas() async {
-    final r = await _chamar('GET', '$_base/comandas?status=ABERTA');
+    final r = await _chamar('GET', '$_base/comandas?status=EM_ABERTO');
     if (!r.ok) return BarResultado.falha(r.erro);
     return BarResultado.ok(_lista(r.dados));
   }
@@ -50,6 +50,26 @@ class BarCaller {
   static Future<BarResultado<Map<String, dynamic>>> fechar(int comandaId, num taxaPercentual, String forma) async =>
       _mapa(await _chamar('POST', '$_base/comandas/$comandaId/fechar',
           {'taxaServicoPercentual': taxaPercentual, 'pagamentos': [{'forma': forma}]}));
+
+  /// "Pedir a conta": trava lancamentos e deixa a comanda aguardando pagamento (nao emite NFC-e).
+  static Future<BarResultado<Map<String, dynamic>>> pedirConta(int comandaId, num taxaPercentual) async =>
+      _mapa(await _chamar('POST', '$_base/comandas/$comandaId/conta', {'taxaServicoPercentual': taxaPercentual}));
+
+  /// Dados do cupom de conferencia (SEM valor fiscal) da conta pedida.
+  static Future<BarResultado<Map<String, dynamic>>> cupomConta(int comandaId) async =>
+      _mapa(await _chamar('GET', '$_base/comandas/$comandaId/conta'));
+
+  /// Desfaz o pedido da conta (so antes de qualquer pagamento).
+  static Future<BarResultado<Map<String, dynamic>>> reabrir(int comandaId) async =>
+      _mapa(await _chamar('POST', '$_base/comandas/$comandaId/reabrir', {}));
+
+  /// Registra um pagamento; sem [valor] paga o que falta. Ao quitar, a comanda fecha e a NFC-e e emitida.
+  static Future<BarResultado<Map<String, dynamic>>> pagar(int comandaId, String forma, {num? valor}) async =>
+      _mapa(await _chamar('POST', '$_base/comandas/$comandaId/pagamentos', {
+        'pagamentos': [
+          {'forma': forma, if (valor != null) 'valor': valor}
+        ]
+      }));
 
   static Future<BarResultado<dynamic>> _chamar(String metodo, String url,
       [Map<String, dynamic>? corpo]) async {

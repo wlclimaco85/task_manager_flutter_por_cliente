@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../../models/auth_utility.dart';
 import '../../services/bar_caller.dart';
+import '../../services/bar_cupom_pdf.dart';
+import '../../services/print_service_nfce.dart';
 import '../../utils/dropdown_helpers.dart';
 import '../../utils/grid_colors.dart';
 import '../../utils/showSnackBar.dart';
@@ -52,6 +54,13 @@ class _BarComandaPanelState extends State<BarComandaPanel> {
   }
 
   bool get _aberta => _comanda?['status'] == 'ABERTA';
+  bool get _aguardando => _comanda?['status'] == 'AGUARDANDO_PAGAMENTO';
+
+  List<Map<String, dynamic>> _pagamentos = [];
+  int? _nfceId;
+
+  num get _pago => _pagamentos.fold<num>(0, (s, p) => s + barNum(p['valor']));
+  num get _restante => barNum(_comanda?['total']) - _pago;
 
   List<Map<String, dynamic>> get _itensAtivos =>
       _itens.where((i) => i['cancelado'] != true).toList();
@@ -76,6 +85,8 @@ class _BarComandaPanelState extends State<BarComandaPanel> {
   void _aplicar(Map<String, dynamic> dto) {
     _avisos = (dto['avisos'] as List? ?? []).map((e) => '$e').toList();
     _comanda = dto['comanda'] is Map ? Map<String, dynamic>.from(dto['comanda']) : null;
+    _pagamentos = (dto['pagamentos'] as List? ?? []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+    _nfceId = (dto['nfceId'] as num?)?.toInt();
     _itens = (dto['itens'] as List? ?? [])
         .whereType<Map>()
         .map((e) => Map<String, dynamic>.from(e))
@@ -150,6 +161,62 @@ class _BarComandaPanelState extends State<BarComandaPanel> {
     }
   }
 
+  /// Pedir a conta: trava os lancamentos e imprime o cupom de conferencia (SEM valor fiscal).
+  Future<void> _pedirConta() async {
+    final taxa = await showDialog<num>(
+        context: context, builder: (_) => _PedirContaDialog(subtotal: barNum(_comanda?['total'])));
+    if (taxa == null) return;
+    final ok = await _executar(
+        () => BarCaller.pedirConta(widget.comandaId, taxa), () => 'Conta pedida. Imprimindo conferencia...');
+    if (ok && mounted) await _imprimirConferencia();
+  }
+
+  /// Imprime (ou reimprime) o cupom de conferencia; falha vira SnackBar, nunca trava a tela.
+  Future<void> _imprimirConferencia() async {
+    final r = await BarCaller.cupomConta(widget.comandaId);
+    if (!mounted) return;
+    if (!r.ok) {
+      showSnackBar(message: 'Nao foi possivel montar a conferencia. ${r.erro}', isError: true, context: context);
+      return;
+    }
+    final erro = await BarCupomPdf.imprimir(r.dados!);
+    if (erro != null && mounted) showSnackBar(message: erro, isError: true, context: context);
+  }
+
+  Future<void> _reabrir() async {
+    final confirmou = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Reabrir a conta?'),
+        content: const Text('Os lancamentos voltam a ser liberados. So e possivel antes de qualquer pagamento.'),
+        actions: [
+          TextButton(autofocus: true, onPressed: () => Navigator.pop(ctx, false), child: const Text('Voltar')),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Reabrir')),
+        ],
+      ),
+    );
+    if (confirmou != true) return;
+    await _executar(() => BarCaller.reabrir(widget.comandaId), () => 'Conta reaberta.');
+  }
+
+  /// Registra o pagamento; ao quitar, a comanda fecha, a NFC-e e emitida no backend e o cupom fiscal e impresso.
+  Future<void> _pagar() async {
+    final r = await showDialog<({String forma, num valor})>(
+        context: context, builder: (_) => _PagamentoDialog(restante: _restante));
+    if (r == null) return;
+    final ok = await _executar(
+        () => BarCaller.pagar(widget.comandaId, r.forma, valor: r.valor),
+        () => _comanda?['status'] == 'FECHADA'
+            ? (_avisos.isEmpty ? 'Conta quitada.' : 'Conta quitada. ${_avisos.join('; ')}')
+            : 'Pagamento registrado. Falta ${barMoeda(_restante)}.');
+    if (!ok || !mounted || _comanda?['status'] != 'FECHADA') return;
+    final nfceId = _nfceId;
+    if (nfceId != null) {
+      await PrintServiceNfce().imprimirDanfe(context, nfceId);
+    }
+    widget.onFechada();
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_carregando) {
@@ -205,7 +272,11 @@ class _BarComandaPanelState extends State<BarComandaPanel> {
                 foregroundColor: GridColors.buttonText),
             onPressed: _aberta && !_ocupado ? _adicionar : null,
             icon: const Icon(Icons.add),
-            label: Text(_aberta ? 'Adicionar item' : 'Comanda fechada'),
+            label: Text(_aberta
+                ? 'Adicionar item'
+                : _aguardando
+                    ? 'Conta pedida: itens travados'
+                    : 'Comanda fechada'),
           ),
         ),
         const SizedBox(height: 12),
@@ -219,19 +290,69 @@ class _BarComandaPanelState extends State<BarComandaPanel> {
                 ),
         ),
         const SizedBox(height: 12),
-        SizedBox(
-          height: 48,
-          child: FilledButton(
-            style: FilledButton.styleFrom(
-                backgroundColor: GridColors.buttonBackground,
-                foregroundColor: GridColors.buttonText),
-            onPressed: _aberta && !_ocupado ? _fechar : null,
-            child: const Text('Fechar conta'),
-          ),
-        ),
+        if (_aguardando) ..._acoesAguardando() else ..._acoesAberta(),
       ]),
     );
   }
+
+  List<Widget> _acoesAberta() => [
+        SizedBox(
+          height: 48,
+          child: FilledButton.icon(
+            style: FilledButton.styleFrom(
+                backgroundColor: GridColors.buttonBackground,
+                foregroundColor: GridColors.buttonText),
+            onPressed: _aberta && !_ocupado ? _pedirConta : null,
+            icon: const Icon(Icons.receipt_long),
+            label: const Text('Pedir a conta'),
+          ),
+        ),
+        if (_aberta)
+          TextButton(
+            style: TextButton.styleFrom(minimumSize: const Size(44, 44)),
+            onPressed: _ocupado ? null : _fechar,
+            child: const Text('Fechar direto (sem conferencia)'),
+          ),
+      ];
+
+  List<Widget> _acoesAguardando() => [
+        Semantics(
+          label: 'Pago ${barMoeda(_pago)}, falta ${barMoeda(_restante)}',
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Text('Pago ${barMoeda(_pago)}  |  Falta ${barMoeda(_restante)}',
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontWeight: FontWeight.bold)),
+          ),
+        ),
+        SizedBox(
+          height: 48,
+          child: FilledButton.icon(
+            style: FilledButton.styleFrom(
+                backgroundColor: GridColors.buttonBackground,
+                foregroundColor: GridColors.buttonText),
+            onPressed: _ocupado || _restante <= 0 ? null : _pagar,
+            icon: const Icon(Icons.payments_outlined),
+            label: const Text('Registrar pagamento'),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 4, children: [
+          SizedBox(
+            height: 44,
+            child: OutlinedButton.icon(
+              onPressed: _ocupado ? null : _imprimirConferencia,
+              icon: const Icon(Icons.print_outlined),
+              label: const Text('Imprimir conferencia'),
+            ),
+          ),
+          if (_pagamentos.isEmpty)
+            SizedBox(
+              height: 44,
+              child: TextButton(onPressed: _ocupado ? null : _reabrir, child: const Text('Reabrir conta')),
+            ),
+        ]),
+      ];
 
   Widget _linha(Map<String, dynamic> item) {
     final qtd = barNum(item['quantidade']);
@@ -432,6 +553,148 @@ class _FecharContaDialogState extends State<_FecharContaDialog> {
               foregroundColor: GridColors.buttonText),
           onPressed: v == null ? null : () => Navigator.pop(context, (taxa: v, forma: _forma)),
           child: const Text('Confirmar fechamento'),
+        ),
+      ],
+    );
+  }
+}
+
+/// Pedir a conta: so a taxa de servico (a forma de pagamento vem depois, em "Registrar pagamento").
+class _PedirContaDialog extends StatefulWidget {
+  final num subtotal;
+  const _PedirContaDialog({required this.subtotal});
+
+  @override
+  State<_PedirContaDialog> createState() => _PedirContaDialogState();
+}
+
+class _PedirContaDialogState extends State<_PedirContaDialog> {
+  final _taxa = TextEditingController(text: '10');
+
+  @override
+  void dispose() {
+    _taxa.dispose();
+    super.dispose();
+  }
+
+  num? get _valor {
+    final v = num.tryParse(_taxa.text.replaceAll(',', '.').trim());
+    return (v == null || v < 0 || v > 30) ? null : v;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final v = _valor;
+    final taxaValor = v == null ? 0 : widget.subtotal * v / 100;
+    return AlertDialog(
+      title: const Text('Pedir a conta'),
+      content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('Subtotal: ${barMoeda(widget.subtotal)}'),
+        const SizedBox(height: 8),
+        TextField(
+          controller: _taxa,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          decoration: InputDecoration(
+              labelText: 'Taxa de servico (%)', errorText: v == null ? 'Informe de 0 a 30%' : null),
+          onChanged: (_) => setState(() {}),
+        ),
+        const SizedBox(height: 8),
+        Wrap(spacing: 8, children: [
+          for (final p in const [0, 5, 10, 15])
+            ActionChip(label: Text('$p%'), onPressed: () => setState(() => _taxa.text = '$p')),
+        ]),
+        const SizedBox(height: 12),
+        Text('Taxa: ${barMoeda(taxaValor)}'),
+        Text('TOTAL: ${barMoeda(widget.subtotal + taxaValor)}',
+            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+        const SizedBox(height: 8),
+        const Text('Os itens ficam travados e a conferencia (sem valor fiscal) e impressa.',
+            style: TextStyle(color: GridColors.textMuted)),
+      ]),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Voltar')),
+        FilledButton(
+          style: FilledButton.styleFrom(
+              backgroundColor: GridColors.buttonBackground, foregroundColor: GridColors.buttonText),
+          onPressed: v == null ? null : () => Navigator.pop(context, v),
+          child: const Text('Pedir a conta'),
+        ),
+      ],
+    );
+  }
+}
+
+/// Registrar pagamento: forma + valor (padrao = o que falta; menor que isso e pagamento parcial).
+class _PagamentoDialog extends StatefulWidget {
+  final num restante;
+  const _PagamentoDialog({required this.restante});
+
+  @override
+  State<_PagamentoDialog> createState() => _PagamentoDialogState();
+}
+
+class _PagamentoDialogState extends State<_PagamentoDialog> {
+  late final TextEditingController _valor =
+      TextEditingController(text: widget.restante.toStringAsFixed(2).replaceAll('.', ','));
+  String _forma = 'DINHEIRO';
+  static const _formas = {
+    'DINHEIRO': 'Dinheiro',
+    'PIX': 'Pix',
+    'CARTAO_DEBITO': 'Cartao de debito',
+    'CARTAO_CREDITO': 'Cartao de credito',
+    'OUTROS': 'Outros',
+  };
+
+  @override
+  void dispose() {
+    _valor.dispose();
+    super.dispose();
+  }
+
+  num? get _v {
+    final v = num.tryParse(_valor.text.replaceAll(',', '.').trim());
+    if (v == null || v <= 0 || v > widget.restante + 0.001) return null;
+    return num.parse(v.toStringAsFixed(2));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final v = _v;
+    return AlertDialog(
+      title: const Text('Registrar pagamento'),
+      content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('Falta pagar: ${barMoeda(widget.restante)}', style: const TextStyle(fontWeight: FontWeight.bold)),
+        const SizedBox(height: 8),
+        DropdownButtonFormField<String>(
+          isExpanded: true,
+          value: _forma,
+          decoration: const InputDecoration(labelText: 'Forma de pagamento'),
+          items: [for (final e in _formas.entries) DropdownMenuItem(value: e.key, child: Text(e.value))],
+          onChanged: (x) => setState(() => _forma = x ?? _forma),
+        ),
+        const SizedBox(height: 8),
+        TextField(
+          controller: _valor,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          decoration: InputDecoration(
+              labelText: 'Valor',
+              errorText: v == null ? 'Informe um valor de ate ${barMoeda(widget.restante)}' : null),
+          onChanged: (_) => setState(() {}),
+        ),
+        if (v != null && v < widget.restante)
+          Text('Pagamento parcial: ainda faltara ${barMoeda(widget.restante - v)}',
+              style: const TextStyle(color: GridColors.textMuted)),
+        if (v != null && v >= widget.restante)
+          const Text('Ao confirmar, a conta fecha e o cupom fiscal e emitido.',
+              style: TextStyle(color: GridColors.textMuted)),
+      ]),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Voltar')),
+        FilledButton(
+          style: FilledButton.styleFrom(
+              backgroundColor: GridColors.buttonBackground, foregroundColor: GridColors.buttonText),
+          onPressed: v == null ? null : () => Navigator.pop(context, (forma: _forma, valor: v)),
+          child: const Text('Confirmar pagamento'),
         ),
       ],
     );
