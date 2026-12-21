@@ -5,6 +5,7 @@ import '../models/parceiro_acesso_model.dart';
 import '../models/parceiro_model.dart';
 import '../utils/api_links.dart';
 import 'network_caller.dart';
+import '../utils/app_logger.dart';
 
 class LoginEmpresaAcessoService {
   final NetworkCaller _networkCaller;
@@ -103,7 +104,8 @@ class LoginEmpresaAcessoService {
       final response = await _networkCaller.getRequest(url);
       if (!response.isSuccess) return [];
       return _parseParceiros(response.body);
-    } catch (_) {
+    } catch (e, st) {
+      AppLogger.i.error("Falha ao carregar parceiros do login: $e", st);
       return [];
     }
   }
@@ -122,13 +124,16 @@ class LoginEmpresaAcessoService {
     if (!response.isSuccess) return false;
     final ativo = _parseParceiros(response.body).where((p) => p.ativo);
     final empresa = AuthUtility.userInfo?.login?.empresa;
-    if (ativo.isNotEmpty && empresa != null) {
-      final p = ativo.first;
-      await AuthUtility.atualizarContextoAtivo(
-        empresa,
-        Parceiro(id: p.parceiroId, nome: p.nome, cpf: p.cpfCnpj, empresa: empresa),
-      );
+    // Sem parceiro ativo na resposta ou sem empresa na sessao nada foi trocado: nao reportar sucesso.
+    if (ativo.isEmpty || empresa == null) {
+      AppLogger.i.warn('Troca de parceiro $parceiroId sem parceiro ativo na resposta.');
+      return false;
     }
+    final p = ativo.first;
+    await AuthUtility.atualizarContextoAtivo(
+      empresa,
+      Parceiro(id: p.parceiroId, nome: p.nome, cpf: p.cpfCnpj, empresa: empresa),
+    );
     return true;
   }
 

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/parceiro_acesso_model.dart';
 import '../services/login_empresa_acesso_service.dart';
+import '../utils/app_logger.dart';
 import '../utils/grid_colors.dart';
 
 typedef ParceirosAcessoLoader = Future<List<ParceiroAcesso>> Function();
@@ -61,7 +62,13 @@ class _ParceiroSelecaoDialogState extends State<_ParceiroSelecaoDialog> {
       _processando = parceiro.parceiroId;
       _erro = null;
     });
-    final ok = await widget.trocar(parceiro.parceiroId);
+    bool ok;
+    try {
+      ok = await widget.trocar(parceiro.parceiroId);
+    } catch (e, st) {
+      AppLogger.i.error('Falha ao trocar parceiro ${parceiro.parceiroId}: $e', st);
+      ok = false;
+    }
     if (!mounted) return;
     if (ok) {
       Navigator.pop(context, true);
