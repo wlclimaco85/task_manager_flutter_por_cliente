@@ -176,6 +176,7 @@ import './home_saude_aluno_screen.dart';
 import './historico_treino_screen.dart';
 import '../../customization/dynamic_grid_dynamic_screen.dart';
 import '../../widgets/bar/bar_mesas_view.dart';
+import '../../customization/dynamic_grid_windows_screen.dart';
 import '../../widgets/dp/dp_dashboard_screen.dart';
 import '../../widgets/dp/dp_exportacao_folha_screen.dart';
 import '../../widgets/importacao_fiscal_automacao_screen.dart';
@@ -710,8 +711,8 @@ class _WebBottomNavBarScreenState extends State<WebBottomNavBarScreen> {
       const PecuariaScreen.rebanho(), // 222: Rebanho
       const ConfinamentoScreen(), // 223: Confinamento
       const LeiteScreen(), // 224: Pecuária Leiteira
-      DynamicGridDynamicScreen(telaNome: 'bar_mesa', hasPermission: _screenPermission(AppScreen.barMesas)), // 225: Bar - Mesas
-      const BarMesasView(), // 226: Bar - Comandas
+      DynamicGridWindowsScreen<Map<String, dynamic>>(telaNome: 'bar_mesa', hasPermission: _screenPermission(AppScreen.barMesas), fromJson: (j) => j, toJson: (m) => m), // 225: Bar - Mesas
+      BarMesasView(hasPermission: _screenPermission(AppScreen.barComandas)), // 226: Bar - Comandas
     ];
   }
 

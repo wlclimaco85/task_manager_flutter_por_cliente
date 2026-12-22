@@ -7,7 +7,10 @@ import 'bar_formato.dart';
 
 /// Mapa de mesas + comanda. Largura >= 900: duas colunas (mapa | comanda). Abaixo: comanda em tela cheia.
 class BarMesasView extends StatefulWidget {
-  const BarMesasView({super.key});
+  const BarMesasView({super.key, this.hasPermission});
+
+  /// Permissao da tela Comandas (null = sem checagem extra). Sem 'view' mostra aviso e nao consulta o backend.
+  final bool Function(String)? hasPermission;
 
   @override
   State<BarMesasView> createState() => _BarMesasViewState();
@@ -45,7 +48,7 @@ class _BarMesasViewState extends State<BarMesasView> {
   @override
   void initState() {
     super.initState();
-    _carregar();
+    if (!_negado) _carregar();
   }
 
   Future<void> _carregar() async {
@@ -116,8 +119,11 @@ class _BarMesasViewState extends State<BarMesasView> {
         onFechada: aoFechar,
       );
 
+  bool get _negado => widget.hasPermission != null && !widget.hasPermission!('view');
+
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, c) {
+        if (_negado) return const Center(child: Text('Sem permissao para acessar Comandas'));
         final largo = c.maxWidth >= 900;
         final mapa = _mapa(largo);
         if (!largo) return mapa;

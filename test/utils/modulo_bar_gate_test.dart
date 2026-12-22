@@ -1,3 +1,5 @@
+import 'package:task_manager_flutter/models/auth_utility.dart';
+import 'package:task_manager_flutter/models/login_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:task_manager_flutter/utils/menu_config.dart';
 import 'package:task_manager_flutter/utils/role_permission_catalog.dart';
@@ -54,5 +56,15 @@ void main() {
     ModuloAccess.setContratadosParaTeste([]);
     expect(ModuloAccess.isMenuItemAllowed('bar_mesas'), isFalse);
     expect(ModuloAccess.isMenuItemAllowed('bar_comandas'), isFalse);
+  });
+
+  test('MASTER ve as telas do Bar mesmo sem o modulo contratado (menu e tela)', () {
+    ModuloAccess.setContratadosParaTeste(['Financeiro']);
+    AuthUtility.userInfo =
+        LoginModel(token: 't', login: Login(id: 1, tipoLogin: LoginEnum.MASTER));
+    addTearDown(() => AuthUtility.userInfo = null);
+    expect(ModuloAccess.isMenuItemAllowed('bar_mesas'), isTrue);
+    expect(ModuloAccess.isScreenAllowed(AppScreen.barMesas), isTrue);
+    expect(ModuloAccess.isScreenAllowed(AppScreen.barComandas), isTrue);
   });
 }

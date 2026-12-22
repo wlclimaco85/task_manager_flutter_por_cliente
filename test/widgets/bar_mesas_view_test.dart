@@ -173,4 +173,12 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('2 x Produto #9'), findsOneWidget);
   });
+
+  testWidgets('sem permissao de ver Comandas mostra aviso e nao consulta o backend', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(body: BarMesasView(hasPermission: (_) => false)),
+    ));
+    await tester.pump();
+    expect(find.text('Sem permissao para acessar Comandas'), findsOneWidget);
+  });
 }

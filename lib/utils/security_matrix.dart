@@ -894,6 +894,11 @@ class ModuloAccess {
   };
 
   static bool isScreenAllowed(AppScreen screen) {
+    // Bar: MASTER ve as telas mesmo sem contrato (o menu ja libera MASTER em isMenuItemAllowed).
+    if ((screen == AppScreen.barMesas || screen == AppScreen.barComandas) &&
+        AuthUtility.userInfo?.login?.tipoLogin == LoginEnum.MASTER) {
+      return true;
+    }
     if (!_loaded) return true;
     if (_telaBaseIncluso.contains(screen)) return true;
 

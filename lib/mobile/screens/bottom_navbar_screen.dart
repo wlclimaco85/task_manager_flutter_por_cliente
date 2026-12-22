@@ -1846,7 +1846,12 @@ class _BottomNavBarScreenState extends State<BottomNavBarScreen> {
       case "Comandas":
         nav = Navigator.push(
           context,
-          MaterialPageRoute(builder: (_) => const MobileBarComandasScreen()),
+          MaterialPageRoute(
+            builder: (_) => MobileBarComandasScreen(
+              hasPermission: (action) =>
+                  _hasPermissionFor(sec, AppScreen.barComandas, action),
+            ),
+          ),
         );
         break;
       case "MDF-e":
