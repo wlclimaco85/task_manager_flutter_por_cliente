@@ -120,6 +120,19 @@ void main() {
     });
   }
 
+  testWidgets('abas do painel quebram linha e nenhuma fica cortada em 600 px', (tester) async {
+    tester.view.physicalSize = const Size(600, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: LeiteScreen(servico: _Falso()))));
+    await tester.pumpAndSettle();
+    for (final t in telasLeite) {
+      final chip = find.byKey(Key('leite-${t.$1}'));
+      expect(chip, findsOneWidget, reason: t.$2);
+      expect(tester.getRect(chip).right, lessThanOrEqualTo(600), reason: t.$2);
+    }
+  });
+
   testWidgets('controle individual e laudos usam a grade do sistema com o filtro certo', (tester) async {
     tester.view.physicalSize = const Size(1400, 3000);
     tester.view.devicePixelRatio = 1;

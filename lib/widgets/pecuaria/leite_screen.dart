@@ -173,11 +173,9 @@ class _LeiteScreenState extends State<LeiteScreen> {
                 },
               ),
             ),
-          SizedBox(
-            height: 52,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 8),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Wrap(
               children: [
                 for (final t in telasLeite)
                   Padding(
