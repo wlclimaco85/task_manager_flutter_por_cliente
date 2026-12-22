@@ -1124,6 +1124,13 @@ class ModuloAccess {
   };
 
   static bool isMenuItemAllowed(String menuItemId) {
+    // Bar e Restaurante: modulo pago proprio. Sem contratacao nao aparece, mesmo sem
+    // nenhum modulo configurado (antes caia no 'sem modulos = libera tudo' e o menu
+    // aparecia para quem o backend recusa com 403 'Modulo nao contratado').
+    if (menuItemId == 'bar_mesas' || menuItemId == 'bar_comandas') {
+      return AuthUtility.userInfo?.login?.tipoLogin == LoginEnum.MASTER ||
+          isModuloContratado('Bar e Restaurante');
+    }
     // Modulos pagos (Confinamento / Pecuaria Leiteira): sem contratacao nao aparece,
     // mesmo que o usuario nao tenha nenhum modulo configurado.
     if (menuItemId == 'pecuaria_confinamento') {

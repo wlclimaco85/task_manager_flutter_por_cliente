@@ -49,4 +49,10 @@ void main() {
         .firstWhere((i) => i.id == 'bar_comandas');
     expect(item.screenIndex, 226);
   });
+
+  test('sem nenhum modulo configurado o menu do Bar continua oculto (deny)', () {
+    ModuloAccess.setContratadosParaTeste([]);
+    expect(ModuloAccess.isMenuItemAllowed('bar_mesas'), isFalse);
+    expect(ModuloAccess.isMenuItemAllowed('bar_comandas'), isFalse);
+  });
 }
