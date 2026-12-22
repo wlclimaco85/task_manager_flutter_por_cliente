@@ -125,6 +125,10 @@ class _GenericMobileGridScreenState extends State<GenericMobileGridScreen> {
   // renderiza os cards e mantem o _fieldVisibility valido (fix bug #425).
   VoidCallback? _childShowFieldSettings;
   VoidCallback? _childToggleFilters;
+  Future<void> Function()? _childReload;
+
+  /// Recarrega a lista visivel (GridListScreen); sem filho registrado, a propria.
+  Future<void> _recarregar() => _childReload != null ? _childReload!() : _loadItems(reset: true);
 
 
   Map<String, dynamic>? _editingItem;
@@ -370,7 +374,7 @@ class _GenericMobileGridScreenState extends State<GenericMobileGridScreen> {
           await deleteJson(widget.deleteEndpoint.replaceFirst(':id', id));
       if (resp.isSuccess) {
         _snack('Item excluído!');
-        await _loadItems(reset: true);
+        await _recarregar();
       } else {
         _snack('Erro ao excluir: ${resp.statusCode}', true);
       }
@@ -397,7 +401,7 @@ class _GenericMobileGridScreenState extends State<GenericMobileGridScreen> {
       final resp = await runServerAction(action.method, endpoint);
       if (resp.isSuccess) {
         _snack('Ação "${action.label}" executada com sucesso!');
-        await _loadItems(reset: true);
+        await _recarregar();
       } else {
         _snack('Falha em "${action.label}": ${resp.statusCode}', true);
       }
@@ -464,6 +468,7 @@ class _GenericMobileGridScreenState extends State<GenericMobileGridScreen> {
               // devem operar sobre o estado que de fato renderiza os cards.
               onFieldSettingsReady: (fn) => _childShowFieldSettings = fn,
               onFilterToggleReady: (fn) => _childToggleFilters = fn,
+              onReloadReady: (fn) => _childReload = fn,
               // Notifica mudancas de customizacao (filtros/colunas) — permite
               // sincronizar indicadores visuais no AppBar (fix bug #425, actions orphan)
               onCustomizationStateChanged: ({required bool hasActiveFilters, required bool hasCustomColumns}) {
@@ -534,7 +539,7 @@ class _GenericMobileGridScreenState extends State<GenericMobileGridScreen> {
       onRefresh: _loading
           ? null
           : () {
-              _loadItems(reset: true);
+              _recarregar();
               widget.onBannerRefresh?.call();
             },
       isLoading: _loading,
@@ -563,7 +568,7 @@ class _GenericMobileGridScreenState extends State<GenericMobileGridScreen> {
       actions: [
         ...?widget.headerActions,
         IconButton(
-          onPressed: _loading ? null : () => _loadItems(reset: true),
+          onPressed: _loading ? null : () => _recarregar(),
           icon: _loading
               ? SizedBox(
                   width: 20,
@@ -642,7 +647,7 @@ class _GenericMobileGridScreenState extends State<GenericMobileGridScreen> {
 
     if (saved == true) {
       L.d('[GridPage] form saved, reloading list');
-      await _loadItems(reset: true);
+      await _recarregar();
     }
   }
 

@@ -70,6 +70,8 @@ class GridListScreen extends StatefulWidget {
   /// tem acesso direto ao estado de visibilidade de campos, que vive aqui.
   final ValueChanged<VoidCallback>? onFieldSettingsReady;
   final ValueChanged<VoidCallback>? onFilterToggleReady;
+  /// Entrega ao pai a funcao que recarrega a lista que realmente renderiza os cards.
+  final ValueChanged<Future<void> Function()>? onReloadReady;
 
   /// Notifica o pai sempre que o estado de customização (filtros preenchidos
   /// e/ou campos ocultos em relação ao padrão) mudar — usado para mostrar um
@@ -111,6 +113,7 @@ class GridListScreen extends StatefulWidget {
     this.showFab = true,
     this.onFieldSettingsReady,
     this.onFilterToggleReady,
+    this.onReloadReady,
     this.onCustomizationStateChanged,
   });
 
@@ -147,6 +150,7 @@ class _GridListScreenState extends State<GridListScreen> {
     L.i('[GridList] init for "${widget.title}"');
     widget.onFieldSettingsReady?.call(_showFieldSettings);
     widget.onFilterToggleReady?.call(_toggleFilters);
+    widget.onReloadReady?.call(() => _load(reset: true));
     _init();
   }
 
