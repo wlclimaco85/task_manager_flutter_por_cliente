@@ -40,6 +40,8 @@ class GenericMobileGridScreen extends StatefulWidget {
   final Map<String, dynamic>? extraParams;
   final bool enableDebugMode;
   final bool useUserBannerAppBar;
+  /// false = grid somente leitura (sem botao de adicionar).
+  final bool showFab;
   final VoidCallback? onUserBannerTapped;
   final VoidCallback? onBannerRefresh;
 
@@ -85,6 +87,7 @@ class GenericMobileGridScreen extends StatefulWidget {
     this.extraParams,
     this.enableDebugMode = false,
     this.useUserBannerAppBar = false,
+    this.showFab = true,
     this.onUserBannerTapped,
     this.onBannerRefresh,
     this.additionalFormData,
@@ -508,6 +511,7 @@ class _GenericMobileGridScreenState extends State<GenericMobileGridScreen> {
   }
 
   Widget? _buildFab() {
+    if (!widget.showFab) return null;
     final canCreate = _can('create');
     if (!canCreate) return null;
 

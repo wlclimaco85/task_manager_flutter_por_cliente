@@ -77,6 +77,8 @@ class DynamicGridDynamicScreen extends StatefulWidget {
   final String? deleteEndpointOverride;
   final bool showAppBar;
   final String? tituloOverride;
+  /// false = grid somente leitura (sem botao de adicionar).
+  final bool showFab;
 
   /// Sobrescreve a decisão automática (tela.useUserBannerAppBar || !kIsWeb).
   /// Use quando o chamador sabe com certeza que é uma tela mobile e quer
@@ -112,6 +114,7 @@ class DynamicGridDynamicScreen extends StatefulWidget {
     this.deleteEndpointOverride,
     this.showAppBar = true,
     this.tituloOverride,
+    this.showFab = true,
     this.useUserBannerAppBar,
     this.suppressServerActions = false,
   });
@@ -956,6 +959,7 @@ Future<TelaConfig> _loadTelaConfig() async {
               enableSearch: tela.enableSearch,
               enableDebugMode: tela.enableDebugMode,
               showAppBar: widget.showAppBar,
+              showFab: widget.showFab,
               // No mobile, sempre usa UserBannerAppBar para mostrar notificações e logout.
               // Na web/windows, respeita a config da tela (tela.useUserBannerAppBar).
               // widget.useUserBannerAppBar permite ao chamador forçar o valor,
