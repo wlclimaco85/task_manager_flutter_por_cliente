@@ -778,6 +778,7 @@ Future<TelaConfig> _loadTelaConfig() async {
     if (base == null || base.length < 2) return false;
 
     for (final name in allDropdownNames) {
+      if (name == fnLower) continue; // o proprio campo com dropdownEndpoint (ex.: cliente_id) E o dropdown, nao um id bruto
       if (name == base ||
           name.contains(base) ||
           base.contains(name) ||

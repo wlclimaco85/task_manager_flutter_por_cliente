@@ -432,6 +432,10 @@ Future<TelaConfig> _loadTela() async {
   }
 
   /// Retorna true se o campo é um ID bruto de FK que deve ser suprimido
+  @visibleForTesting
+  static bool isRawFkIdField(String fnLower, Set<String> allDropdownNames) =>
+      _isRawFkIdField(fnLower, allDropdownNames);
+
   static bool _isRawFkIdField(String fnLower, Set<String> allDropdownNames) {
     const alwaysHide = {
       'file_id',
@@ -450,6 +454,7 @@ Future<TelaConfig> _loadTela() async {
     if (base == null || base.length < 2) return false;
 
     for (final name in allDropdownNames) {
+      if (name == fnLower) continue; // o proprio campo com dropdownEndpoint (ex.: cliente_id) E o dropdown, nao um id bruto
       if (name == base ||
           name.contains(base) ||
           base.contains(name) ||
