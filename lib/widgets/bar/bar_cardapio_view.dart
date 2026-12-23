@@ -8,7 +8,7 @@ import '../../utils/showSnackBar.dart';
 import 'bar_formato.dart';
 
 /// URL publica do cardapio QR; o token e opaco e por estabelecimento.
-String barUrlCardapio(String token) => '${ApiLinks.baseUrl}/api/public/bar/cardapio/$token';
+String barUrlCardapio(String token) => '${ApiLinks.baseUrl}/api/public/bar/cardapio/$token/pagina';
 
 /// Configuracao do Bar: taxa de servico padrao e QR do cardapio digital (gerar, rotacionar, desativar).
 class BarCardapioView extends StatefulWidget {
