@@ -31,6 +31,8 @@ class _BarKdsViewState extends State<BarKdsView> {
   bool _ocupado = false;
   String? _erro;
   Timer? _timer;
+  int _token = 0; // descarta resposta de um poll antigo quando o filtro mudou
+  bool _pracasTentou = false;
 
   bool get _negado => widget.hasPermission != null && !widget.hasPermission!('view');
   bool get _podeAvancar => widget.hasPermission == null || widget.hasPermission!('edit');
@@ -51,9 +53,13 @@ class _BarKdsViewState extends State<BarKdsView> {
 
   Future<void> _carregar({bool silencioso = false}) async {
     if (!silencioso) setState(() => _carregando = true);
+    final token = ++_token;
     final fila = await BarCaller.kdsFila(pracaId: _praca);
-    final pracas = _pracas.isEmpty ? await BarCaller.pracas() : null;
+    final pracas = _pracas.isEmpty && !_pracasTentou ? await BarCaller.pracas() : null;
+    _pracasTentou = true;
     if (!mounted) return;
+    if (pracas != null && pracas.ok) _pracas = pracas.dados!;
+    if (token != _token) return;
     setState(() {
       _carregando = false;
       if (fila.ok) {
@@ -109,7 +115,7 @@ class _BarKdsViewState extends State<BarKdsView> {
               selected: _praca == null,
               onSelected: (_) {
                 setState(() => _praca = null);
-                _carregar();
+                _carregar(silencioso: true);
               }),
           for (final p in _pracas)
             ChoiceChip(
@@ -117,7 +123,7 @@ class _BarKdsViewState extends State<BarKdsView> {
                 selected: _praca == (p['id'] as num).toInt(),
                 onSelected: (_) {
                   setState(() => _praca = (p['id'] as num).toInt());
-                  _carregar();
+                  _carregar(silencioso: true);
                 }),
         ]),
         const SizedBox(height: 12),

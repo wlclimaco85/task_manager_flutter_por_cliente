@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../models/auth_utility.dart';
 import '../../services/bar_caller.dart';
+import '../../utils/app_logger.dart';
 import '../../services/bar_cupom_pdf.dart';
 import '../../services/bar_ticket_pdf.dart';
 import '../../utils/security_matrix.dart';
@@ -196,6 +197,7 @@ class _BarComandaPanelState extends State<BarComandaPanel> {
   Future<void> _pedirConta() async {
     final cfg = await BarCaller.config();
     if (!mounted) return;
+    if (!cfg.ok) AppLogger.i.warn('Bar: taxa padrao indisponivel, usando 10%: ${cfg.erro}');
     final padrao = cfg.ok ? barNum(cfg.dados?['taxaServicoPadrao']) : 10;
     final r = await showDialog<({num taxa, num gorjeta})>(
         context: context,

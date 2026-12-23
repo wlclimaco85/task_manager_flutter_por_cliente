@@ -737,6 +737,7 @@ class _BottomNavBarScreenState extends State<BottomNavBarScreen> {
 
 
   int selectedIndex = 0;
+  bool _garcomHomeAberta = false; // abre as Mesas ao entrar (a troca de parceiro recria o shell e reabre)
 
   List<Alert> _notifications = [];
   int _unreadCount = 0;
@@ -752,7 +753,8 @@ class _BottomNavBarScreenState extends State<BottomNavBarScreen> {
     }
     // Garcom: a home e o mapa de mesas.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !SecurityMatrix.current().hasRoleKey('ROLE_BAR_GARCOM')) return;
+      if (!mounted || _garcomHomeAberta || !SecurityMatrix.current().hasRoleKey('ROLE_BAR_GARCOM') || !SecurityMatrix.current().canView(AppScreen.barComandas)) return;
+      _garcomHomeAberta = true;
       Navigator.push(context, MaterialPageRoute(builder: (_) => MobileBarComandasScreen(hasPermission: (a) => _hasPermissionFor(SecurityMatrix.current(), AppScreen.barComandas, a))));
     });
     _fetchAlerts();
