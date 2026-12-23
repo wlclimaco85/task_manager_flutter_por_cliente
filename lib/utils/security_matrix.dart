@@ -74,7 +74,7 @@ enum AppScreen {
   // Modulo Transporte (MDF-e): cadastros de veiculos e motoristas
   transporteVeiculos, transporteMotoristas, transporteMdfe, transporteCte,
   // Modulo Bar e Restaurante
-  barMesas, barComandas,
+  barMesas, barComandas, barCaixa, barKds, barPracas, barCardapio,
   // Paridade Web/Windows/Mobile
   regraFiscal, cobrancaAutomatica, aprovacaoPagamentos, sistemaTest,
   rateioFinanceiro, baixaAutomatica, renegociacao, contaContabil, relatorioDpRh, dpExportacaoFolha,
@@ -181,6 +181,10 @@ const _escritorioScreens = {
   AppScreen.transporteMdfe: _all,
   AppScreen.barMesas: _all,
   AppScreen.barComandas: _all,
+  AppScreen.barCaixa: _all,
+  AppScreen.barKds: _all,
+  AppScreen.barPracas: _all,
+  AppScreen.barCardapio: _all,
   AppScreen.transporteCte: _all,
   AppScreen.regraFiscal: _all,
   AppScreen.cobrancaAutomatica: _allFinanceiro,
@@ -439,6 +443,10 @@ class SecurityMatrix {
     AppScreen.transporteMdfe: ['transporte_mdfe', 'transportemdfe'],
     AppScreen.barMesas: ['bar_mesas', 'barmesas', 'mesas'],
     AppScreen.barComandas: ['bar_comandas', 'barcomandas', 'comandas'],
+    AppScreen.barCaixa: ['bar_caixa', 'barcaixa'],
+    AppScreen.barKds: ['bar_kds', 'barkds'],
+    AppScreen.barPracas: ['bar_praca', 'bar_pracas', 'barpracas'],
+    AppScreen.barCardapio: ['bar_cardapio', 'barcardapio'],
     AppScreen.transporteCte: ['transporte_cte', 'transportecte'],
     AppScreen.regraFiscal: ['regra_fiscal', 'regrafiscal'],
     AppScreen.cobrancaAutomatica: ['cobranca_automatica', 'cobrancaautomatica'],
@@ -667,7 +675,8 @@ const Map<String, Set<AppScreen>> _moduloToScreens = {
   },
   // Modulo licenciavel proprio 'Bar e Restaurante' (modulo_servico, vendavel=false ate o MVP).
   'Bar e Restaurante': {
-    AppScreen.barMesas, AppScreen.barComandas,
+    AppScreen.barMesas, AppScreen.barComandas, AppScreen.barCaixa, AppScreen.barKds,
+    AppScreen.barPracas, AppScreen.barCardapio,
   },
   // Modulo licenciavel proprio (modulo_servico 'Transporte', id 17): contratar Notas Fiscais nao libera.
   'Transporte': {
@@ -893,9 +902,14 @@ class ModuloAccess {
     ],
   };
 
+  static const _telasBar = {
+    AppScreen.barMesas, AppScreen.barComandas, AppScreen.barCaixa,
+    AppScreen.barKds, AppScreen.barPracas, AppScreen.barCardapio,
+  };
+
   static bool isScreenAllowed(AppScreen screen) {
     // Bar: MASTER ve as telas mesmo sem contrato (o menu ja libera MASTER em isMenuItemAllowed).
-    if ((screen == AppScreen.barMesas || screen == AppScreen.barComandas) &&
+    if (_telasBar.contains(screen) &&
         AuthUtility.userInfo?.login?.tipoLogin == LoginEnum.MASTER) {
       return true;
     }
@@ -1009,6 +1023,10 @@ class ModuloAccess {
     'transporte_cte': 'Transporte',
     'bar_mesas': 'Bar e Restaurante',
     'bar_comandas': 'Bar e Restaurante',
+    'bar_caixa': 'Bar e Restaurante',
+    'bar_kds': 'Bar e Restaurante',
+    'bar_pracas': 'Bar e Restaurante',
+    'bar_cardapio': 'Bar e Restaurante',
     'nfe_serie': 'Notas Fiscais',
     'nfe_finalidade': 'Notas Fiscais',
     'nfe_tipo_operacao': 'Notas Fiscais',
@@ -1132,7 +1150,7 @@ class ModuloAccess {
     // Bar e Restaurante: modulo pago proprio. Sem contratacao nao aparece, mesmo sem
     // nenhum modulo configurado (antes caia no 'sem modulos = libera tudo' e o menu
     // aparecia para quem o backend recusa com 403 'Modulo nao contratado').
-    if (menuItemId == 'bar_mesas' || menuItemId == 'bar_comandas') {
+    if (menuItemId.startsWith('bar_')) {
       return AuthUtility.userInfo?.login?.tipoLogin == LoginEnum.MASTER ||
           isModuloContratado('Bar e Restaurante');
     }

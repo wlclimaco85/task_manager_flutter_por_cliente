@@ -2,11 +2,14 @@ import 'package:flutter/material.dart';
 import '../../models/auth_utility.dart';
 import '../../services/bar_caller.dart';
 import '../../services/bar_cupom_pdf.dart';
+import '../../services/bar_ticket_pdf.dart';
+import '../../utils/security_matrix.dart';
 import '../../services/print_service_nfce.dart';
 import '../../utils/dropdown_helpers.dart';
 import '../../utils/grid_colors.dart';
 import '../../utils/showSnackBar.dart';
 import '../searchable_dropdown.dart';
+import 'bar_comanda_extras.dart';
 import 'bar_formato.dart';
 
 /// Comanda aberta de uma mesa: itens, adicionar, cancelar e fechar conta.
@@ -21,12 +24,16 @@ class BarComandaPanel extends StatefulWidget {
   /// Chamado depois que a conta e fechada.
   final VoidCallback onFechada;
 
+  /// Forca a permissao de caixa (testes); nulo = usa a SecurityMatrix da sessao.
+  final bool? podeCaixa;
+
   const BarComandaPanel({
     super.key,
     required this.comandaId,
     required this.mesaNumero,
     required this.onChanged,
     required this.onFechada,
+    this.podeCaixa,
   });
 
   @override
@@ -60,7 +67,16 @@ class _BarComandaPanelState extends State<BarComandaPanel> {
   int? _nfceId;
 
   num get _pago => _pagamentos.fold<num>(0, (s, p) => s + barNum(p['valor']));
-  num get _restante => barNum(_comanda?['total']) - _pago;
+  num get _gorjeta => barNum(_comanda?['gorjeta']);
+  num get _totalAPagar => barNum(_comanda?['total']) + _gorjeta;
+  num get _restante => _totalAPagar - _pago;
+
+  // Acoes de caixa (pagar, cancelar, reabrir, fechar) seguem a permissao, nao o nome da role.
+  bool get _podeCaixa => widget.podeCaixa ?? SecurityMatrix.current().canUpdate(AppScreen.barCaixa);
+
+  List<Map<String, dynamic>> _parcelas = [];
+  List<Map<String, dynamic>> _pedidosCliente = [];
+  bool get _dividida => _parcelas.isNotEmpty;
 
   List<Map<String, dynamic>> get _itensAtivos =>
       _itens.where((i) => i['cancelado'] != true).toList();
@@ -79,6 +95,20 @@ class _BarComandaPanelState extends State<BarComandaPanel> {
       } else {
         _erro = r.erro;
       }
+    });
+    if (r.ok) await _carregarExtras();
+  }
+
+  /// Parcelas da conta dividida e pedidos do cliente (QR); falha aqui nao derruba a comanda.
+  Future<void> _carregarExtras() async {
+    final parcelas = _aguardando ? await BarCaller.parcelas(widget.comandaId) : null;
+    final pedidos = _aberta ? await BarCaller.pedidosCliente() : null;
+    if (!mounted) return;
+    setState(() {
+      _parcelas = parcelas != null && parcelas.ok ? parcelas.dados! : [];
+      _pedidosCliente = pedidos != null && pedidos.ok
+          ? pedidos.dados!.where((p) => (p['comandaId'] as num?)?.toInt() == widget.comandaId).toList()
+          : [];
     });
   }
 
@@ -109,6 +139,7 @@ class _BarComandaPanelState extends State<BarComandaPanel> {
         isError: !r.ok,
         context: context);
     if (r.ok) {
+      await _carregarExtras();
       widget.onChanged();
     } else {
       _carregar();
@@ -163,11 +194,15 @@ class _BarComandaPanelState extends State<BarComandaPanel> {
 
   /// Pedir a conta: trava os lancamentos e imprime o cupom de conferencia (SEM valor fiscal).
   Future<void> _pedirConta() async {
-    final taxa = await showDialog<num>(
-        context: context, builder: (_) => _PedirContaDialog(subtotal: barNum(_comanda?['total'])));
-    if (taxa == null) return;
-    final ok = await _executar(
-        () => BarCaller.pedirConta(widget.comandaId, taxa), () => 'Conta pedida. Imprimindo conferencia...');
+    final cfg = await BarCaller.config();
+    if (!mounted) return;
+    final padrao = cfg.ok ? barNum(cfg.dados?['taxaServicoPadrao']) : 10;
+    final r = await showDialog<({num taxa, num gorjeta})>(
+        context: context,
+        builder: (_) => _PedirContaDialog(subtotal: barNum(_comanda?['total']), taxaInicial: padrao));
+    if (r == null) return;
+    final ok = await _executar(() => BarCaller.pedirConta(widget.comandaId, r.taxa, gorjeta: r.gorjeta),
+        () => 'Conta pedida. Imprimindo conferencia...');
     if (ok && mounted) await _imprimirConferencia();
   }
 
@@ -217,6 +252,99 @@ class _BarComandaPanelState extends State<BarComandaPanel> {
     widget.onFechada();
   }
 
+  Future<void> _dividir() async {
+    final d = await showDialog<BarDivisao>(
+        context: context,
+        builder: (_) => BarDividirDialog(itensAtivos: _itensAtivos, totalAPagar: _totalAPagar));
+    if (d == null || _ocupado) return;
+    setState(() => _ocupado = true);
+    final r = d.partes != null
+        ? await BarCaller.dividirPorPessoas(widget.comandaId, d.partes!)
+        : await BarCaller.dividirPorItens(widget.comandaId, d.grupos!);
+    if (!mounted) return;
+    setState(() => _ocupado = false);
+    showSnackBar(
+        message: r.ok ? 'Conta dividida em ${r.dados!.length} parcelas.' : 'Nao foi possivel dividir. ${r.erro}',
+        isError: !r.ok,
+        context: context);
+    if (r.ok) await _carregar();
+  }
+
+  Future<void> _pagarParcela(Map<String, dynamic> parcela) async {
+    final forma = await showDialog<String>(
+        context: context,
+        builder: (ctx) => SimpleDialog(title: Text('Pagar ${parcela['rotulo']} (${barMoeda(parcela['valor'])})'), children: [
+              for (final f in barFormasPagamento.entries)
+                SimpleDialogOption(
+                    onPressed: () => Navigator.pop(ctx, f.key),
+                    child: SizedBox(height: 44, child: Align(alignment: Alignment.centerLeft, child: Text(f.value)))),
+            ]));
+    if (forma == null) return;
+    final ok = await _executar(
+        () => BarCaller.pagarParcela(widget.comandaId, (parcela['id'] as num).toInt(), forma),
+        () => 'Parcela paga.');
+    if (!ok || !mounted || _comanda?['status'] != 'FECHADA') return;
+    final nfceId = _nfceId;
+    if (nfceId != null) await PrintServiceNfce().imprimirDanfe(context, nfceId);
+    widget.onFechada();
+  }
+
+  Future<void> _transferir() async {
+    final mesas = await BarCaller.mesas();
+    if (!mounted) return;
+    if (!mesas.ok) {
+      showSnackBar(message: 'Nao foi possivel listar as mesas. ${mesas.erro}', isError: true, context: context);
+      return;
+    }
+    final destino = await showDialog<int>(
+        context: context,
+        builder: (_) => BarTransferirDialog(mesasLivres: mesas.dados!.where((m) => m['status'] == 'LIVRE').toList()));
+    if (destino == null) return;
+    final ok = await _executar(() => BarCaller.transferir(widget.comandaId, destino), () => 'Comanda transferida.');
+    if (ok) widget.onFechada();
+  }
+
+  /// Ticket de preparo por praca (sem valores): escolhe a praca entre as dos itens lancados.
+  Future<void> _imprimirTicket() async {
+    final pracas = await BarCaller.pracas();
+    if (!mounted) return;
+    if (!pracas.ok) {
+      showSnackBar(message: 'Nao foi possivel listar as pracas. ${pracas.erro}', isError: true, context: context);
+      return;
+    }
+    final usadas = _itensAtivos.map((i) => (i['pracaId'] as num?)?.toInt()).whereType<int>().toSet();
+    final lista = pracas.dados!.where((p) => usadas.contains((p['id'] as num).toInt())).toList();
+    if (lista.isEmpty) {
+      showSnackBar(message: 'Nenhum item desta comanda tem praca de preparo.', isError: true, context: context);
+      return;
+    }
+    final pracaId = await showDialog<int>(context: context, builder: (_) => BarEscolherPracaDialog(pracas: lista));
+    if (pracaId == null) return;
+    final t = await BarCaller.ticketPraca(widget.comandaId, pracaId);
+    if (!mounted) return;
+    if (!t.ok) {
+      showSnackBar(message: 'Nao foi possivel montar o ticket. ${t.erro}', isError: true, context: context);
+      return;
+    }
+    final erro = await BarTicketPdf.imprimir(t.dados!);
+    if (erro != null && mounted) showSnackBar(message: erro, isError: true, context: context);
+  }
+
+  Future<void> _decidirPedido(Map<String, dynamic> p, bool aprovar) async {
+    if (_ocupado) return;
+    setState(() => _ocupado = true);
+    final id = (p['id'] as num).toInt();
+    final r = aprovar ? await BarCaller.aprovarPedido(id) : await BarCaller.recusarPedido(id);
+    if (!mounted) return;
+    setState(() => _ocupado = false);
+    showSnackBar(
+        message: r.ok ? (aprovar ? 'Pedido aprovado e lancado.' : 'Pedido recusado.') : 'Nao foi possivel concluir. ${r.erro}',
+        isError: !r.ok,
+        context: context);
+    await _carregar();
+    widget.onChanged();
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_carregando) {
@@ -263,6 +391,11 @@ class _BarComandaPanelState extends State<BarComandaPanel> {
             ]),
           ),
         ),
+        if (_gorjeta > 0)
+          Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text('Gorjeta ${barMoeda(_gorjeta)}  |  A pagar ${barMoeda(_totalAPagar)}',
+                  textAlign: TextAlign.end, style: const TextStyle(fontWeight: FontWeight.bold))),
         const SizedBox(height: 12),
         SizedBox(
           height: 48,
@@ -279,6 +412,14 @@ class _BarComandaPanelState extends State<BarComandaPanel> {
                     : 'Comanda fechada'),
           ),
         ),
+        if (_pedidosCliente.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          BarPedidosClienteSection(
+              pedidos: _pedidosCliente,
+              ocupado: _ocupado,
+              onAprovar: (p) => _decidirPedido(p, true),
+              onRecusar: (p) => _decidirPedido(p, false)),
+        ],
         const SizedBox(height: 12),
         Expanded(
           child: _itensAtivos.isEmpty
@@ -307,7 +448,26 @@ class _BarComandaPanelState extends State<BarComandaPanel> {
             label: const Text('Pedir a conta'),
           ),
         ),
-        if (_aberta)
+        Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 4, children: [
+          if (_aberta)
+            SizedBox(
+              height: 44,
+              child: OutlinedButton.icon(
+                onPressed: _ocupado ? null : _transferir,
+                icon: const Icon(Icons.swap_horiz),
+                label: const Text('Transferir mesa'),
+              ),
+            ),
+          SizedBox(
+            height: 44,
+            child: OutlinedButton.icon(
+              onPressed: _ocupado ? null : _imprimirTicket,
+              icon: const Icon(Icons.print_outlined),
+              label: const Text('Ticket de preparo'),
+            ),
+          ),
+        ]),
+        if (_aberta && _podeCaixa)
           TextButton(
             style: TextButton.styleFrom(minimumSize: const Size(44, 44)),
             onPressed: _ocupado ? null : _fechar,
@@ -325,17 +485,20 @@ class _BarComandaPanelState extends State<BarComandaPanel> {
                 style: const TextStyle(fontWeight: FontWeight.bold)),
           ),
         ),
-        SizedBox(
-          height: 48,
-          child: FilledButton.icon(
-            style: FilledButton.styleFrom(
-                backgroundColor: GridColors.buttonBackground,
-                foregroundColor: GridColors.buttonText),
-            onPressed: _ocupado || _restante <= 0 ? null : _pagar,
-            icon: const Icon(Icons.payments_outlined),
-            label: const Text('Registrar pagamento'),
+        if (_dividida)
+          BarParcelasSection(parcelas: _parcelas, podePagar: _podeCaixa, ocupado: _ocupado, onPagar: _pagarParcela)
+        else if (_podeCaixa)
+          SizedBox(
+            height: 48,
+            child: FilledButton.icon(
+              style: FilledButton.styleFrom(
+                  backgroundColor: GridColors.buttonBackground,
+                  foregroundColor: GridColors.buttonText),
+              onPressed: _ocupado || _restante <= 0 ? null : _pagar,
+              icon: const Icon(Icons.payments_outlined),
+              label: const Text('Registrar pagamento'),
+            ),
           ),
-        ),
         const SizedBox(height: 8),
         Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 4, children: [
           SizedBox(
@@ -346,7 +509,16 @@ class _BarComandaPanelState extends State<BarComandaPanel> {
               label: const Text('Imprimir conferencia'),
             ),
           ),
-          if (_pagamentos.isEmpty)
+          if (_podeCaixa && _pagamentos.isEmpty)
+            SizedBox(
+              height: 44,
+              child: OutlinedButton.icon(
+                onPressed: _ocupado ? null : _dividir,
+                icon: const Icon(Icons.call_split),
+                label: Text(_dividida ? 'Refazer divisao' : 'Dividir conta'),
+              ),
+            ),
+          if (_podeCaixa && _pagamentos.isEmpty)
             SizedBox(
               height: 44,
               child: TextButton(onPressed: _ocupado ? null : _reabrir, child: const Text('Reabrir conta')),
@@ -370,7 +542,7 @@ class _BarComandaPanelState extends State<BarComandaPanel> {
           tooltip: 'Cancelar ${(item['nomeProduto'] as String?)?.trim().isNotEmpty == true ? item['nomeProduto'] : 'item ${item['produtoId']}'}',
           constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
           icon: const Icon(Icons.delete_outline, color: GridColors.error),
-          onPressed: _aberta && !_ocupado ? () => _cancelar(item) : null,
+          onPressed: _aberta && !_ocupado && _podeCaixa ? () => _cancelar(item) : null,
         ),
       ]),
     );
@@ -562,18 +734,21 @@ class _FecharContaDialogState extends State<_FecharContaDialog> {
 /// Pedir a conta: so a taxa de servico (a forma de pagamento vem depois, em "Registrar pagamento").
 class _PedirContaDialog extends StatefulWidget {
   final num subtotal;
-  const _PedirContaDialog({required this.subtotal});
+  final num taxaInicial;
+  const _PedirContaDialog({required this.subtotal, this.taxaInicial = 10});
 
   @override
   State<_PedirContaDialog> createState() => _PedirContaDialogState();
 }
 
 class _PedirContaDialogState extends State<_PedirContaDialog> {
-  final _taxa = TextEditingController(text: '10');
+  late final _taxa = TextEditingController(text: '${widget.taxaInicial}'.replaceFirst(RegExp(r'\.0+$'), ''));
+  final _gorjetaCtl = TextEditingController(text: '0');
 
   @override
   void dispose() {
     _taxa.dispose();
+    _gorjetaCtl.dispose();
     super.dispose();
   }
 
@@ -582,9 +757,15 @@ class _PedirContaDialogState extends State<_PedirContaDialog> {
     return (v == null || v < 0 || v > 30) ? null : v;
   }
 
+  num? get _gorjeta {
+    final v = num.tryParse(_gorjetaCtl.text.replaceAll(',', '.').trim());
+    return (v == null || v < 0) ? null : v;
+  }
+
   @override
   Widget build(BuildContext context) {
     final v = _valor;
+    final g = _gorjeta;
     final taxaValor = v == null ? 0 : widget.subtotal * v / 100;
     return AlertDialog(
       title: const Text('Pedir a conta'),
@@ -603,9 +784,18 @@ class _PedirContaDialogState extends State<_PedirContaDialog> {
           for (final p in const [0, 5, 10, 15])
             ActionChip(label: Text('$p%'), onPressed: () => setState(() => _taxa.text = '$p')),
         ]),
+        const SizedBox(height: 8),
+        TextField(
+          controller: _gorjetaCtl,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          decoration: InputDecoration(
+              labelText: 'Gorjeta (R\$, opcional)', errorText: g == null ? 'Valor invalido' : null),
+          onChanged: (_) => setState(() {}),
+        ),
         const SizedBox(height: 12),
         Text('Taxa: ${barMoeda(taxaValor)}'),
-        Text('TOTAL: ${barMoeda(widget.subtotal + taxaValor)}',
+        Text('Gorjeta: ${barMoeda(g ?? 0)} (fora da nota fiscal)'),
+        Text('TOTAL: ${barMoeda(widget.subtotal + taxaValor + (g ?? 0))}',
             style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
         const SizedBox(height: 8),
         const Text('Os itens ficam travados e a conferencia (sem valor fiscal) e impressa.',
@@ -616,7 +806,7 @@ class _PedirContaDialogState extends State<_PedirContaDialog> {
         FilledButton(
           style: FilledButton.styleFrom(
               backgroundColor: GridColors.buttonBackground, foregroundColor: GridColors.buttonText),
-          onPressed: v == null ? null : () => Navigator.pop(context, v),
+          onPressed: v == null || g == null ? null : () => Navigator.pop(context, (taxa: v, gorjeta: g)),
           child: const Text('Pedir a conta'),
         ),
       ],

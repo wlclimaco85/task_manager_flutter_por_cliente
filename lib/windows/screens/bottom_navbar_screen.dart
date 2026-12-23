@@ -156,6 +156,8 @@ import './historico_treino_screen.dart';
 import './query_builder_window_screen.dart';
 import '../../customization/dynamic_grid_dynamic_screen.dart';
 import '../../widgets/bar/bar_mesas_view.dart';
+import '../../widgets/bar/bar_kds_view.dart';
+import '../../widgets/bar/bar_cardapio_view.dart';
 import '../../customization/dynamic_grid_windows_screen.dart';
 import '../../widgets/dp/dp_dashboard_screen.dart';
 import '../../widgets/dp/dp_exportacao_folha_screen.dart';
@@ -687,6 +689,10 @@ class _WindowsBottomNavBarScreenState extends State<WindowsBottomNavBarScreen> {
       const LeiteScreen(), // 224: Pecuária Leiteira
       DynamicGridWindowsScreen<Map<String, dynamic>>(telaNome: 'bar_mesa', hasPermission: _screenPermission(AppScreen.barMesas), fromJson: (j) => j, toJson: (m) => m), // 225: Bar - Mesas
       BarMesasView(hasPermission: _screenPermission(AppScreen.barComandas)), // 226: Bar - Comandas
+      BarMesasView(modoCaixa: true, hasPermission: _screenPermission(AppScreen.barCaixa)), // 227: Bar - Caixa
+      BarKdsView(hasPermission: _screenPermission(AppScreen.barKds)), // 228: Bar - Cozinha (KDS)
+      DynamicGridWindowsScreen<Map<String, dynamic>>(telaNome: 'bar_praca', hasPermission: _screenPermission(AppScreen.barPracas), fromJson: (j) => j, toJson: (m) => m), // 229: Bar - Pracas
+      BarCardapioView(hasPermission: _screenPermission(AppScreen.barCardapio)), // 230: Bar - Cardapio QR
       ];
 
   String get userName {

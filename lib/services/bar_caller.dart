@@ -52,8 +52,10 @@ class BarCaller {
           {'taxaServicoPercentual': taxaPercentual, 'pagamentos': [{'forma': forma}]}));
 
   /// "Pedir a conta": trava lancamentos e deixa a comanda aguardando pagamento (nao emite NFC-e).
-  static Future<BarResultado<Map<String, dynamic>>> pedirConta(int comandaId, num taxaPercentual) async =>
-      _mapa(await _chamar('POST', '$_base/comandas/$comandaId/conta', {'taxaServicoPercentual': taxaPercentual}));
+  static Future<BarResultado<Map<String, dynamic>>> pedirConta(int comandaId, num taxaPercentual,
+          {num gorjeta = 0}) async =>
+      _mapa(await _chamar('POST', '$_base/comandas/$comandaId/conta',
+          {'taxaServicoPercentual': taxaPercentual, if (gorjeta > 0) 'gorjeta': gorjeta}));
 
   /// Dados do cupom de conferencia (SEM valor fiscal) da conta pedida.
   static Future<BarResultado<Map<String, dynamic>>> cupomConta(int comandaId) async =>
@@ -71,12 +73,87 @@ class BarCaller {
         ]
       }));
 
+  // ---- Fase 1: transferir mesa ----
+  static Future<BarResultado<Map<String, dynamic>>> transferir(int comandaId, int mesaId) async =>
+      _mapa(await _chamar('POST', '$_base/comandas/$comandaId/transferir', {'mesaId': mesaId}));
+
+  // ---- Fase 3: pracas e KDS ----
+  static Future<BarResultado<List<Map<String, dynamic>>>> pracas() async {
+    final r = await _chamar('GET', '$_base/pracas');
+    if (!r.ok) return BarResultado.falha(r.erro);
+    return BarResultado.ok(_lista(r.dados));
+  }
+
+  /// Fila do KDS; [pracaId] nulo traz todas as pracas.
+  static Future<BarResultado<List<Map<String, dynamic>>>> kdsFila({int? pracaId}) async {
+    final r = await _chamar('GET', '$_base/kds${pracaId == null ? '' : '?pracaId=$pracaId'}');
+    if (!r.ok) return BarResultado.falha(r.erro);
+    return BarResultado.ok(_lista(r.dados));
+  }
+
+  static Future<BarResultado<Map<String, dynamic>>> kdsAvancar(int itemId, String status) async =>
+      _mapa(await _chamar('POST', '$_base/kds/itens/$itemId/status', {'status': status}));
+
+  /// Ticket de preparo (sem valores) de uma praca na comanda.
+  static Future<BarResultado<Map<String, dynamic>>> ticketPraca(int comandaId, int pracaId) async =>
+      _mapa(await _chamar('GET', '$_base/comandas/$comandaId/pracas/$pracaId/ticket'));
+
+  /// Define (ou limpa, com [pracaId] nulo) a praca padrao do produto.
+  static Future<BarResultado<dynamic>> pracaDoProduto(int produtoId, int? pracaId) async =>
+      _chamar('PUT', '$_base/pracas/produto/$produtoId', {'pracaId': pracaId});
+
+  // ---- Fase 5: divisao de conta, pedidos do cliente e configuracao ----
+  static Future<BarResultado<List<Map<String, dynamic>>>> dividirPorPessoas(int comandaId, int partes) async {
+    final r = await _chamar('POST', '$_base/comandas/$comandaId/dividir', {'tipo': 'PESSOAS', 'partes': partes});
+    return r.ok ? BarResultado.ok(_lista(r.dados)) : BarResultado.falha(r.erro);
+  }
+
+  /// [grupos]: [{rotulo, itemIds:[...]}]; todo item ativo precisa estar em exatamente um grupo.
+  static Future<BarResultado<List<Map<String, dynamic>>>> dividirPorItens(
+      int comandaId, List<Map<String, dynamic>> grupos) async {
+    final r = await _chamar('POST', '$_base/comandas/$comandaId/dividir', {'tipo': 'ITENS', 'grupos': grupos});
+    return r.ok ? BarResultado.ok(_lista(r.dados)) : BarResultado.falha(r.erro);
+  }
+
+  static Future<BarResultado<List<Map<String, dynamic>>>> parcelas(int comandaId) async {
+    final r = await _chamar('GET', '$_base/comandas/$comandaId/parcelas');
+    return r.ok ? BarResultado.ok(_lista(r.dados)) : BarResultado.falha(r.erro);
+  }
+
+  static Future<BarResultado<Map<String, dynamic>>> pagarParcela(int comandaId, int parcelaId, String forma) async =>
+      _mapa(await _chamar('POST', '$_base/comandas/$comandaId/parcelas/$parcelaId/pagar', {'forma': forma}));
+
+  static Future<BarResultado<List<Map<String, dynamic>>>> pedidosCliente() async {
+    final r = await _chamar('GET', '$_base/comandas/pedidos-cliente');
+    return r.ok ? BarResultado.ok(_lista(r.dados)) : BarResultado.falha(r.erro);
+  }
+
+  static Future<BarResultado<dynamic>> aprovarPedido(int pedidoId) async =>
+      _chamar('POST', '$_base/comandas/pedidos-cliente/$pedidoId/aprovar', {});
+
+  static Future<BarResultado<dynamic>> recusarPedido(int pedidoId) async =>
+      _chamar('POST', '$_base/comandas/pedidos-cliente/$pedidoId/recusar', {});
+
+  /// {taxaServicoPadrao, cardapioAtivo, cardapioToken (so para quem gerencia o cardapio)}.
+  static Future<BarResultado<Map<String, dynamic>>> config() async =>
+      _mapa(await _chamar('GET', '$_base/config'));
+
+  static Future<BarResultado<Map<String, dynamic>>> salvarTaxaPadrao(num taxa) async =>
+      _mapa(await _chamar('PUT', '$_base/config', {'taxaServicoPadrao': taxa}));
+
+  static Future<BarResultado<Map<String, dynamic>>> gerarTokenCardapio() async =>
+      _mapa(await _chamar('POST', '$_base/config/cardapio-token', {}));
+
+  static Future<BarResultado<Map<String, dynamic>>> desativarCardapio() async =>
+      _mapa(await _chamar('DELETE', '$_base/config/cardapio-token'));
+
   static Future<BarResultado<dynamic>> _chamar(String metodo, String url,
       [Map<String, dynamic>? corpo]) async {
     try {
       final caller = fabricaCaller();
       final resp = switch (metodo) {
         'POST' => await caller.postRequest(url, corpo),
+        'PUT' => await caller.putRequest(url, corpo),
         'DELETE' => await caller.deleteRequest(url),
         _ => await caller.getRequest(url),
       };

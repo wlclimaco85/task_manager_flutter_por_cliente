@@ -56,6 +56,7 @@ import 'transporte_veiculo_screen.dart';
 import 'transporte_motorista_screen.dart';
 import 'bar_mesa_grid_screen.dart';
 import 'bar_comandas_screen.dart';
+import 'bar_telas_screen.dart';
 import 'cte_emissao_screen.dart';
 import 'dashboards_personalizados_screens.dart';
 import 'relatorios_personalizados_screens.dart';
@@ -239,6 +240,10 @@ class _BottomNavBarScreenState extends State<BottomNavBarScreen> {
     'MDF-e': (menuId: 'transporte_mdfe', appScreen: AppScreen.transporteMdfe),
     'Mesas': (menuId: 'bar_mesas', appScreen: AppScreen.barMesas),
     'Comandas': (menuId: 'bar_comandas', appScreen: AppScreen.barComandas),
+    'Caixa': (menuId: 'bar_caixa', appScreen: AppScreen.barCaixa),
+    'Cozinha (KDS)': (menuId: 'bar_kds', appScreen: AppScreen.barKds),
+    'Pracas de preparo': (menuId: 'bar_pracas', appScreen: AppScreen.barPracas),
+    'Cardapio QR': (menuId: 'bar_cardapio', appScreen: AppScreen.barCardapio),
     'CT-e': (menuId: 'transporte_cte', appScreen: AppScreen.transporteCte),
     'NF-e Série': (menuId: 'nfe_serie', appScreen: AppScreen.nfeSerie),
     'NF-e Finalidade': (menuId: 'nfe_finalidade', appScreen: null),
@@ -433,6 +438,10 @@ class _BottomNavBarScreenState extends State<BottomNavBarScreen> {
     'transporte_cte': 'Transporte',
     'bar_mesas': 'Bar e Restaurante',
     'bar_comandas': 'Bar e Restaurante',
+    'bar_caixa': 'Bar e Restaurante',
+    'bar_kds': 'Bar e Restaurante',
+    'bar_pracas': 'Bar e Restaurante',
+    'bar_cardapio': 'Bar e Restaurante',
     'nfe_serie': 'Notas Fiscais',
     'nfe_finalidade': 'Notas Fiscais',
     'nfe_tipo_operacao': 'Notas Fiscais',
@@ -741,6 +750,11 @@ class _BottomNavBarScreenState extends State<BottomNavBarScreen> {
         if (mounted) setState(() {});
       }).catchError((_) {});
     }
+    // Garcom: a home e o mapa de mesas.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !SecurityMatrix.current().hasRoleKey('ROLE_BAR_GARCOM')) return;
+      Navigator.push(context, MaterialPageRoute(builder: (_) => MobileBarComandasScreen(hasPermission: (a) => _hasPermissionFor(SecurityMatrix.current(), AppScreen.barComandas, a))));
+    });
     _fetchAlerts();
     _alertTimer = Timer.periodic(const Duration(minutes: 1), (_) {
       if (mounted) _fetchAlerts();
@@ -1854,6 +1868,18 @@ class _BottomNavBarScreenState extends State<BottomNavBarScreen> {
           ),
         );
         break;
+      case "Caixa":
+        nav = Navigator.push(context, MaterialPageRoute(builder: (_) => MobileBarCaixaScreen(hasPermission: (action) => _hasPermissionFor(sec, AppScreen.barCaixa, action))));
+        break;
+      case "Cozinha (KDS)":
+        nav = Navigator.push(context, MaterialPageRoute(builder: (_) => MobileBarKdsScreen(hasPermission: (action) => _hasPermissionFor(sec, AppScreen.barKds, action))));
+        break;
+      case "Pracas de preparo":
+        nav = Navigator.push(context, MaterialPageRoute(builder: (_) => MobileBarPracasScreen(hasPermission: (action) => _hasPermissionFor(sec, AppScreen.barPracas, action))));
+        break;
+      case "Cardapio QR":
+        nav = Navigator.push(context, MaterialPageRoute(builder: (_) => MobileBarCardapioScreen(hasPermission: (action) => _hasPermissionFor(sec, AppScreen.barCardapio, action))));
+        break;
       case "MDF-e":
         nav = Navigator.push(
           context,
@@ -2925,6 +2951,18 @@ class _BottomNavBarScreenState extends State<BottomNavBarScreen> {
             ],
           ],
         ),
+      _ModuloGroup(
+        'Bar e Restaurante',
+        Icons.restaurant_menu,
+        [
+          _MoreMenuAction(Icons.table_restaurant, 'Mesas'),
+          _MoreMenuAction(Icons.receipt_long, 'Comandas'),
+          _MoreMenuAction(Icons.point_of_sale, 'Caixa'),
+          _MoreMenuAction(Icons.soup_kitchen, 'Cozinha (KDS)'),
+          _MoreMenuAction(Icons.local_dining, 'Pracas de preparo'),
+          _MoreMenuAction(Icons.qr_code_2, 'Cardapio QR'),
+        ],
+      ),
       if (sec.isMaster || contratados.contains('Projetos'))
         _ModuloGroup(
           'Projetos',

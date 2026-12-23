@@ -366,6 +366,10 @@ class MenuConfig {
             label: 'Comandas',
             icon: FontAwesomeIcons.receipt,
             screenIndex: 226),
+        MenuItem(id: 'bar_caixa', label: 'Caixa', icon: FontAwesomeIcons.cashRegister, screenIndex: 227),
+        MenuItem(id: 'bar_kds', label: 'Cozinha (KDS)', icon: FontAwesomeIcons.kitchenSet, screenIndex: 228),
+        MenuItem(id: 'bar_pracas', label: 'Pracas de preparo', icon: FontAwesomeIcons.utensils, screenIndex: 229),
+        MenuItem(id: 'bar_cardapio', label: 'Cardapio QR', icon: FontAwesomeIcons.qrcode, screenIndex: 230),
       ],
     ),
     MenuGroup(

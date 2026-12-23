@@ -7,7 +7,13 @@ import 'bar_formato.dart';
 
 /// Mapa de mesas + comanda. Largura >= 900: duas colunas (mapa | comanda). Abaixo: comanda em tela cheia.
 class BarMesasView extends StatefulWidget {
-  const BarMesasView({super.key, this.hasPermission});
+  const BarMesasView({super.key, this.hasPermission, this.modoCaixa = false, this.podeCaixa});
+
+  /// Forca a permissao de caixa nos paineis (testes); nulo = SecurityMatrix da sessao.
+  final bool? podeCaixa;
+
+  /// Caixa: mostra so as mesas com conta pedida (aguardando pagamento).
+  final bool modoCaixa;
 
   /// Permissao da tela Comandas (null = sem checagem extra). Sem 'view' mostra aviso e nao consulta o backend.
   final bool Function(String)? hasPermission;
@@ -95,7 +101,7 @@ class _BarMesasViewState extends State<BarMesasView> {
     } else {
       final comanda = _comandaPorMesa[mesaId];
       if (comanda == null) {
-        showSnackBar(message: 'Comanda nao encontrada. Atualizando mesas.', isError: true, context: context);
+        showSnackBar(message: 'Esta mesa tem uma comanda de outro garcom ou ja foi encerrada. Atualizando mesas.', isError: true, context: context);
         _carregar();
         return;
       }
@@ -114,6 +120,7 @@ class _BarMesasViewState extends State<BarMesasView> {
       BarComandaPanel(
         key: ValueKey(comanda['id']),
         comandaId: (comanda['id'] as num).toInt(),
+        podeCaixa: widget.podeCaixa,
         mesaNumero: '${mesa['numero']}',
         onChanged: _carregar,
         onFechada: aoFechar,
@@ -164,13 +171,14 @@ class _BarMesasViewState extends State<BarMesasView> {
         OutlinedButton(onPressed: _carregar, child: const Text('Tentar novamente')),
       ]));
     }
-    final visiveis = _filtro == null ? _mesas : _mesas.where((m) => m['status'] == _filtro).toList();
+    final base = widget.modoCaixa ? _mesas.where((m) => m['status'] == 'CONTA_PEDIDA').toList() : _mesas;
+    final visiveis = _filtro == null ? base : base.where((m) => m['status'] == _filtro).toList();
     return Container(
       color: GridColors.pageBackground,
       padding: const EdgeInsets.all(16),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          Expanded(child: Text('Mesas', style: Theme.of(context).textTheme.titleLarge)),
+          Expanded(child: Text(widget.modoCaixa ? 'Caixa - contas pedidas' : 'Mesas', style: Theme.of(context).textTheme.titleLarge)),
           IconButton(tooltip: 'Atualizar', icon: const Icon(Icons.refresh), onPressed: _carregar),
         ]),
         Wrap(spacing: 8, runSpacing: 8, children: [

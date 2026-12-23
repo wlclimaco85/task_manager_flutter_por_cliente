@@ -57,18 +57,19 @@ class _Falso extends NetworkCaller {
   }
 }
 
-Future<void> _abrir(WidgetTester t, {VoidCallback? onFechada}) async {
+Future<void> _abrir(WidgetTester t, {VoidCallback? onFechada, bool podeCaixa = true}) async {
   t.view.physicalSize = const Size(420, 900);
   t.view.devicePixelRatio = 1;
   addTearDown(t.view.reset);
   await t.pumpWidget(MaterialApp(
       home: Scaffold(
-          body: BarComandaPanel(comandaId: 20, mesaNumero: '2', onChanged: () {}, onFechada: onFechada ?? () {}))));
+          body: BarComandaPanel(comandaId: 20, mesaNumero: '2', podeCaixa: podeCaixa, onChanged: () {}, onFechada: onFechada ?? () {}))));
   await t.pumpAndSettle();
 }
 
 void main() {
   tearDown(() => BarCaller.fabricaCaller = NetworkCaller.new);
+  testesPermissaoCaixa();
 
   testWidgets('comanda aberta oferece Pedir a conta e permite adicionar item', (t) async {
     BarCaller.fabricaCaller = () => _Falso('ABERTA');
@@ -167,5 +168,24 @@ void main() {
     await t.pumpAndSettle();
     expect(falso.chamadas.any((c) => c.endsWith('/comandas/20/conta') && c.startsWith('POST')), isTrue);
     expect(find.text('Conta pedida: itens travados'), findsOneWidget);
+  });
+}
+
+void testesPermissaoCaixa() {
+  testWidgets('garcom (sem bar_caixa) lanca e pede a conta, mas nao ve fechar direto nem pagar', (t) async {
+    BarCaller.fabricaCaller = () => _Falso('ABERTA');
+    await _abrir(t, podeCaixa: false);
+    expect(find.text('Adicionar item'), findsOneWidget);
+    expect(find.text('Pedir a conta'), findsOneWidget);
+    expect(find.text('Fechar direto (sem conferencia)'), findsNothing);
+    expect(find.text('Transferir mesa'), findsOneWidget);
+  });
+
+  testWidgets('garcom com conta pedida nao ve pagar nem reabrir', (t) async {
+    BarCaller.fabricaCaller = () => _Falso('AGUARDANDO_PAGAMENTO');
+    await _abrir(t, podeCaixa: false);
+    expect(find.text('Registrar pagamento'), findsNothing);
+    expect(find.text('Reabrir conta'), findsNothing);
+    expect(find.text('Imprimir conferencia'), findsOneWidget);
   });
 }

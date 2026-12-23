@@ -67,7 +67,7 @@ Future<void> _abrir(WidgetTester t, {double largura = 420}) async {
   t.view.physicalSize = Size(largura, 900);
   t.view.devicePixelRatio = 1;
   addTearDown(t.view.reset);
-  await t.pumpWidget(const MaterialApp(home: Scaffold(body: BarMesasView())));
+  await t.pumpWidget(const MaterialApp(home: Scaffold(body: BarMesasView(podeCaixa: true, ))));
   await t.pumpAndSettle();
 }
 
@@ -176,7 +176,7 @@ void main() {
 
   testWidgets('sem permissao de ver Comandas mostra aviso e nao consulta o backend', (tester) async {
     await tester.pumpWidget(MaterialApp(
-      home: Scaffold(body: BarMesasView(hasPermission: (_) => false)),
+      home: Scaffold(body: BarMesasView(podeCaixa: true, hasPermission: (_) => false)),
     ));
     await tester.pump();
     expect(find.text('Sem permissao para acessar Comandas'), findsOneWidget);
