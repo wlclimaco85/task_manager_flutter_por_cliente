@@ -5126,7 +5126,12 @@ class GenericGridScreenState<T> extends State<GenericGridScreen<T>> {
       if (val is Map) return _formatValue(val);
       // Se val for numérico/ID simples e houver um campo Nome/nome (ex: parceiro: 1684 e parceiroNome: "ABC")
       if (val is int || (val is String && int.tryParse(val) != null)) {
-        final nameVal = _tryGet(map, '${fieldName}Nome') ?? _tryGet(map, '${fieldName}_nome');
+        final base = fieldName.replaceFirst(RegExp(r'(_id|Id)$'), '');
+        final nameVal = _tryGet(map, '${fieldName}Nome') ??
+            _tryGet(map, '${fieldName}_nome') ??
+            (base != fieldName
+                ? (_tryGet(map, '${base}Nome') ?? _tryGet(map, '${base}_nome'))
+                : null);
         if (nameVal != null && nameVal.toString().trim().isNotEmpty) return nameVal;
       }
       return val;
