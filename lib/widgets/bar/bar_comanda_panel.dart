@@ -537,7 +537,10 @@ class _BarComandaPanelState extends State<BarComandaPanel> {
       contentPadding: EdgeInsets.zero,
       minVerticalPadding: 8,
       title: Text((item['nomeProduto'] as String?)?.trim().isNotEmpty == true ? item['nomeProduto'] as String : 'Produto #${item['produtoId']}', maxLines: 2, overflow: TextOverflow.ellipsis),
-      subtitle: Text('$qtd x ${barMoeda(preco)}${obs.isEmpty ? '' : '\n$obs'}'),
+      subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('$qtd x ${barMoeda(preco)}${obs.isEmpty ? '' : '\n$obs'}'),
+        if (item['cancelado'] != true) barPreparoChip(item['statusPreparo']),
+      ]),
       trailing: Row(mainAxisSize: MainAxisSize.min, children: [
         Text(subtotal, style: const TextStyle(fontWeight: FontWeight.bold)),
         // Cancelar item exige a permissao de caixa (bar_caixa/editar): sem ela o botao nem aparece.
@@ -893,4 +896,22 @@ class _PagamentoDialogState extends State<_PagamentoDialog> {
       ],
     );
   }
+}
+
+/// Situacao do preparo do item na comanda (o garcom ve quando esta pronto para levar a mesa).
+Widget barPreparoChip(dynamic status) {
+  final (texto, fundo, cor) = switch (status) {
+    'PREPARANDO' => ('Em preparo', GridColors.warningLight, GridColors.warningDark),
+    'PRONTO' => ('Pronto para servir', GridColors.successLight, GridColors.success),
+    'ENTREGUE' => ('Entregue', GridColors.surfaceMuted, GridColors.textMuted),
+    'PENDENTE' => ('Na fila', GridColors.surfaceMuted, GridColors.textMuted),
+    _ => ('', GridColors.surfaceMuted, GridColors.textMuted),
+  };
+  if (texto.isEmpty) return const SizedBox.shrink();
+  return Container(
+    margin: const EdgeInsets.only(top: 4),
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+    decoration: BoxDecoration(color: fundo, borderRadius: BorderRadius.circular(10)),
+    child: Text(texto, style: TextStyle(color: cor, fontSize: 12, fontWeight: FontWeight.w600)),
+  );
 }
