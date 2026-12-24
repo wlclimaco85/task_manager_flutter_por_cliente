@@ -179,6 +179,13 @@ void testesPermissaoCaixa() {
     expect(find.text('Pedir a conta'), findsOneWidget);
     expect(find.text('Fechar direto (sem conferencia)'), findsNothing);
     expect(find.text('Transferir mesa'), findsOneWidget);
+    expect(find.byIcon(Icons.delete_outline), findsNothing, reason: 'garcom nao cancela item (403 na API)');
+  });
+
+  testWidgets('caixa (com bar_caixa) ve o botao de cancelar item', (t) async {
+    BarCaller.fabricaCaller = () => _Falso('ABERTA');
+    await _abrir(t, podeCaixa: true);
+    expect(find.byIcon(Icons.delete_outline), findsWidgets);
   });
 
   testWidgets('garcom com conta pedida nao ve pagar nem reabrir', (t) async {

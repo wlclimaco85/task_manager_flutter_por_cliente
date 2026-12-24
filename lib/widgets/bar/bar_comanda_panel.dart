@@ -540,11 +540,13 @@ class _BarComandaPanelState extends State<BarComandaPanel> {
       subtitle: Text('$qtd x ${barMoeda(preco)}${obs.isEmpty ? '' : '\n$obs'}'),
       trailing: Row(mainAxisSize: MainAxisSize.min, children: [
         Text(subtotal, style: const TextStyle(fontWeight: FontWeight.bold)),
+        // Cancelar item exige a permissao de caixa (bar_caixa/editar): sem ela o botao nem aparece.
+        if (_podeCaixa)
         IconButton(
           tooltip: 'Cancelar ${(item['nomeProduto'] as String?)?.trim().isNotEmpty == true ? item['nomeProduto'] : 'item ${item['produtoId']}'}',
           constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
           icon: const Icon(Icons.delete_outline, color: GridColors.error),
-          onPressed: _aberta && !_ocupado && _podeCaixa ? () => _cancelar(item) : null,
+          onPressed: _aberta && !_ocupado ? () => _cancelar(item) : null,
         ),
       ]),
     );
