@@ -9,9 +9,10 @@ import 'package:task_manager_flutter/widgets/bar/bar_mesas_view.dart';
 class _Falso extends NetworkCaller {
   final bool falharMesas;
   final bool semNomeProduto;
+  final bool semMesas;
   final List<String> chamadas = [];
   Map<String, dynamic>? corpoFechar;
-  _Falso({this.falharMesas = false, this.semNomeProduto = false});
+  _Falso({this.falharMesas = false, this.semNomeProduto = false, this.semMesas = false});
 
   @override
   Future<NetworkResponse> postRequest(String url, Map<String, dynamic>? body) async {
@@ -34,6 +35,7 @@ class _Falso extends NetworkCaller {
     chamadas.add('GET $url');
     if (url.endsWith('/api/bar/mesas')) {
       if (falharMesas) return NetworkResponse(false, 500, null, 'Erro interno');
+      if (semMesas) return NetworkResponse(true, 200, {'data': []});
       return NetworkResponse(true, 200, {
         'data': [
           {'id': 1, 'numero': '1', 'status': 'LIVRE'},
@@ -92,6 +94,13 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('3'), findsNothing);
     expect(find.text('2'), findsOneWidget);
+  });
+
+  testWidgets('sem mesas orienta a trocar a filial', (t) async {
+    BarCaller.fabricaCaller = () => _Falso(semMesas: true);
+    await _abrir(t);
+    expect(find.text('Nenhuma mesa neste estabelecimento.'), findsOneWidget);
+    expect(find.text('Troque a filial ou cadastre as mesas.'), findsOneWidget);
   });
 
   testWidgets('erro de rede mostra mensagem e Tentar novamente', (t) async {

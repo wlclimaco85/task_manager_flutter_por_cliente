@@ -193,8 +193,8 @@ class _BarMesasViewState extends State<BarMesasView> {
                   child: Column(mainAxisSize: MainAxisSize.min, children: [
                   Icon(Icons.table_restaurant, size: 40, color: GridColors.textMuted),
                   SizedBox(height: 8),
-                  Text('Nenhuma mesa cadastrada'),
-                  Text('Cadastre as mesas para comecar'),
+                  Text('Nenhuma mesa neste estabelecimento.'),
+                  Text('Troque a filial ou cadastre as mesas.'),
                 ]))
               : visiveis.isEmpty
                   ? Center(
