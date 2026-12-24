@@ -205,7 +205,7 @@ class _BarMesasViewState extends State<BarMesasView> {
                       onRefresh: _carregar,
                       child: GridView.builder(
                         gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-                            maxCrossAxisExtent: largo ? 180 : 160,
+                            maxCrossAxisExtent: largo ? 180 : 200,
                             mainAxisSpacing: 12,
                             crossAxisSpacing: 12,
                             mainAxisExtent: 152),
@@ -285,4 +285,21 @@ class _BarMesasViewState extends State<BarMesasView> {
       ),
     );
   }
+}
+
+/// Chip legivel (icone + texto + cor semantica) para o status de mesa nas grids
+/// genericas (Cadastro de Mesas). Retorna null quando o campo/valor nao e status de mesa.
+Widget? barMesaStatusChip(String fieldName, dynamic valor) {
+  if (fieldName != 'status' || valor is! String) return null;
+  if (valor != 'LIVRE' && valor != 'OCUPADA' && valor != 'CONTA_PEDIDA') return null;
+  final v = _visual(valor);
+  return Container(
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+    decoration: BoxDecoration(color: v.fundo, borderRadius: BorderRadius.circular(12)),
+    child: Row(mainAxisSize: MainAxisSize.min, children: [
+      Icon(v.icone, size: 14, color: v.cor),
+      const SizedBox(width: 4),
+      Text(v.texto, style: TextStyle(color: v.cor, fontSize: 12, fontWeight: FontWeight.w600)),
+    ]),
+  );
 }

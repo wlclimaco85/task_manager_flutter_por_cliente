@@ -22,6 +22,7 @@ import '../../../utils/tenant_context.dart';
 import '../../services/network_caller.dart';
 
 import 'package:task_manager_flutter/utils/app_logger.dart';
+import 'package:task_manager_flutter/widgets/bar/bar_mesas_view.dart' show barMesaStatusChip;
 import 'package:task_manager_flutter/models/tela_ajuda_model.dart';
 import 'package:task_manager_flutter/services/tela_ajuda_service.dart';
 // ==============================================
@@ -4977,11 +4978,12 @@ class GenericGridScreenState<T> extends State<GenericGridScreen<T>> {
         } else {
           cells.add(
             DataCell(
-              Text(
-                displayValue?.toString() ?? '',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
+              barMesaStatusChip(config.fieldName, displayValue) ??
+                  Text(
+                    displayValue?.toString() ?? '',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
               onTap: widget.onItemTap != null
                   ? () => widget.onItemTap!(item, context)
                   : null,

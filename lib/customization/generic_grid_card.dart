@@ -13,6 +13,7 @@ import '../../../widgets/user_banners.dart';
 import 'package:task_manager_flutter/utils/app_logger.dart';
 import '../widgets/searchable_dropdown.dart';
 import '../mobile/widgets/mobile_detalhe_popup.dart';
+import '../widgets/bar/bar_mesas_view.dart' show barMesaStatusChip;
 // ==============================================
 // MOBILE GRID SCREEN - MATERIAL DESIGN 3 COMPLETO
 // ==============================================
@@ -2458,6 +2459,7 @@ class _GenericMobileGridScreenState<T>
               ),
             ),
             const SizedBox(height: 3),
+            barMesaStatusChip(config.fieldName, rawValue) ??
             Text(
               displayValue,
               style: const TextStyle(

@@ -21,6 +21,7 @@ import '../../../widgets/user_banners.dart';
 import 'grid_helpers.dart';
 import 'grid_form.dart';
 import 'grid_models.dart';
+import '../../widgets/bar/bar_mesas_view.dart' show barMesaStatusChip;
 import 'grid_theme.dart';
 import '../../utils/grid_texts.dart';
 
@@ -927,6 +928,8 @@ class _GridListScreenState extends State<GridListScreen> {
   }
 
   Widget _statusBadge(Map<String, dynamic> item) {
+    final chipMesa = barMesaStatusChip('status', getNestedValue(item, 'status'));
+    if (chipMesa != null) return chipMesa;
     final raw = (getNestedValue(item, 'status') ??
             getNestedValue(item, 'ativo') ??
             getNestedValue(item, 'situacao'))
@@ -1067,7 +1070,8 @@ class _GridListScreenState extends State<GridListScreen> {
             style: TextStyle(
                 fontSize: 11, color: Colors.black.withValues(alpha: 0.6))),
         const SizedBox(height: 2),
-        Text(value, maxLines: 1, overflow: TextOverflow.ellipsis),
+        barMesaStatusChip(c.fieldName, rawVal) ??
+            Text(value, maxLines: 1, overflow: TextOverflow.ellipsis),
       ]),
     );
   }
