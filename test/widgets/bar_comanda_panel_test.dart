@@ -208,4 +208,11 @@ void testesPermissaoCaixa() {
     expect(barValorAPagar({'total': 9.9}), closeTo(9.9, 0.001));
     expect(barValorAPagar(null), 0);
   });
+
+  test('barPreparoRotulo traduz o status de preparo do KDS', () {
+    expect(barPreparoRotulo('PENDENTE'), 'Na fila');
+    expect(barPreparoRotulo('PREPARANDO'), 'Em preparo');
+    expect(barPreparoRotulo('PRONTO'), 'Pronto');
+    expect(barPreparoRotulo('ENTREGUE'), 'Entregue');
+  });
 }

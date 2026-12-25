@@ -164,7 +164,7 @@ class _BarKdsViewState extends State<BarKdsView> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('${barNum(item['quantidade'])}x ${item['nomeProduto'] ?? ''}',
                   style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-              Text('Mesa ${item['mesaNumero'] ?? '-'}  |  ${item['pracaNome'] ?? 'Sem praca'}  |  $status'),
+              Text('Mesa ${item['mesaNumero'] ?? '-'}  |  ${item['pracaNome'] ?? 'Sem praca'}  |  ${barPreparoRotulo(status)}'),
               if (obs.isNotEmpty) Text('OBS: $obs', style: const TextStyle(fontWeight: FontWeight.w600)),
             ]),
           ),
