@@ -6,3 +6,6 @@ final NumberFormat _moeda = NumberFormat.currency(locale: 'pt_BR', symbol: 'R\$'
 String barMoeda(dynamic v) => _moeda.format(num.tryParse('${v ?? 0}') ?? 0);
 
 num barNum(dynamic v) => num.tryParse('${v ?? 0}') ?? 0;
+
+/// Valor a pagar da conta (total + gorjeta): fonte unica do cartao da mesa e do painel da comanda.
+num barValorAPagar(Map? comanda) => barNum(comanda?['total']) + barNum(comanda?['gorjeta']);

@@ -69,7 +69,7 @@ class _BarComandaPanelState extends State<BarComandaPanel> {
 
   num get _pago => _pagamentos.fold<num>(0, (s, p) => s + barNum(p['valor']));
   num get _gorjeta => barNum(_comanda?['gorjeta']);
-  num get _totalAPagar => barNum(_comanda?['total']) + _gorjeta;
+  num get _totalAPagar => barValorAPagar(_comanda);
   num get _restante => _totalAPagar - _pago;
 
   // Acoes de caixa (pagar, cancelar, reabrir, fechar) seguem a permissao, nao o nome da role.
@@ -544,7 +544,7 @@ class _BarComandaPanelState extends State<BarComandaPanel> {
       trailing: Row(mainAxisSize: MainAxisSize.min, children: [
         Text(subtotal, style: const TextStyle(fontWeight: FontWeight.bold)),
         // Cancelar item exige a permissao de caixa (bar_caixa/editar): sem ela o botao nem aparece.
-        if (_podeCaixa)
+        if (_podeCaixa && _aberta)
         IconButton(
           tooltip: 'Cancelar ${(item['nomeProduto'] as String?)?.trim().isNotEmpty == true ? item['nomeProduto'] : 'item ${item['produtoId']}'}',
           constraints: const BoxConstraints(minWidth: 44, minHeight: 44),

@@ -228,7 +228,7 @@ class _BarMesasViewState extends State<BarMesasView> {
   Widget _cartao(Map<String, dynamic> mesa, bool largo) {
     final v = _visual(mesa['status'] as String?);
     final comanda = _comandaPorMesa[(mesa['id'] as num).toInt()];
-    final total = comanda == null ? null : barMoeda(comanda['total']);
+    final total = comanda == null ? null : barMoeda(barValorAPagar(comanda));
     final selecionada = largo && _mesaSelecionada == (mesa['id'] as num).toInt();
     return Semantics(
       button: true,

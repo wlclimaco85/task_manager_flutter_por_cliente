@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:task_manager_flutter/widgets/bar/bar_formato.dart';
 import 'package:task_manager_flutter/models/network_response.dart';
 import 'package:task_manager_flutter/services/bar_caller.dart';
 import 'package:task_manager_flutter/services/network_caller.dart';
@@ -194,5 +195,17 @@ void testesPermissaoCaixa() {
     expect(find.text('Registrar pagamento'), findsNothing);
     expect(find.text('Reabrir conta'), findsNothing);
     expect(find.text('Imprimir conferencia'), findsOneWidget);
+  });
+
+  testWidgets('conta pedida esconde o botao de cancelar item ate para o caixa', (t) async {
+    BarCaller.fabricaCaller = () => _Falso('AGUARDANDO_PAGAMENTO');
+    await _abrir(t, podeCaixa: true);
+    expect(find.byIcon(Icons.delete_outline), findsNothing);
+  });
+
+  test('barValorAPagar soma total e gorjeta (cartao da mesa = painel)', () {
+    expect(barValorAPagar({'total': 9.9, 'gorjeta': 5}), closeTo(14.9, 0.001));
+    expect(barValorAPagar({'total': 9.9}), closeTo(9.9, 0.001));
+    expect(barValorAPagar(null), 0);
   });
 }
